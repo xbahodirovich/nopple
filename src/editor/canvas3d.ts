@@ -1,6 +1,6 @@
 import { ArchitectureOverlay } from './architecture.ts';
 import { architectureMeasurements, exteriorCamera, exteriorViews, type ExteriorView } from '../project/measurements.ts';
-import { buildDesignScene, disposeTree } from './scene-design.ts';
+import { buildDesignScene, createDesignLightNode, createDesignMaterialResolver, disposeTree, hasOnlySafeNonGeometryChanges, isOperationSafeForIncrementalSync } from './scene-design.ts';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -8,7 +8,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import type { MoppleProjectEngine } from '../project/engine.ts';
+import type { CommitMeta, MoppleProjectEngine } from '../project/engine.ts';
 import { distance, roomPolygon } from '../project/geometry.ts';
 import type { MoppleInteriorObject, MoppleLight, MoppleMaterial, MoppleProject, MoppleWall } from '../project/schema.ts';
 import type { SelectedEntity } from './canvas2d.ts';
@@ -17,6 +17,8 @@ import { ArchitecturalSkyDome } from './sky.ts';
 import { DEFAULT_SUN, manualSolarPosition, Heliodon3D, calculateSolarPosition, type SolarPosition } from './solar.ts';
 import type { MoppleSun } from '../project/schema.ts';
 import { DEFAULT_GEO } from './site.ts';
+
+const FORCE_FULL_REBUILD = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('fullrebuild') === '1';
 
 export interface Canvas3DOptions {
   engine: MoppleProjectEngine;
@@ -177,10 +179,15 @@ export class Canvas3D {
     this.setupEvents();
 
     // Engine subscription
-    this.unsubscribe = this.engine.subscribe(p => {
+    this.unsubscribe = this.engine.subscribe((p, meta) => {
+      const prev = this.project;
       this.project = p;
       this.syncMaterialsMap();
-      this.rebuildScene();
+      if (!FORCE_FULL_REBUILD && this.canSyncIncrementally(prev, p, meta)) {
+        this.syncIncremental(prev, p);
+      } else {
+        this.rebuildScene();
+      }
     });
 
     // Resize
@@ -558,12 +565,149 @@ export class Canvas3D {
     el.addEventListener('pointercancel', finishPointer);
   }
 
-  private rebuildScene() {
-    this.sunPreview = null;
-    this.clearGroup(this.buildingGroup); this.clearGroup(this.furnitureGroup); this.clearGroup(this.lightingGroup);
-    const next = buildDesignScene(this.project);
-    this.buildingGroup.add(next.building); this.furnitureGroup.add(...[...next.furniture.children]); this.lightingGroup.add(next.lighting);
+  private canSyncIncrementally(prev: MoppleProject, next: MoppleProject, meta?: CommitMeta): boolean {
+    if (!meta || meta.source === 'undo' || meta.source === 'redo' || meta.source === 'load') return false;
+    if (meta.source === 'operations') return Boolean(meta.operations?.every(isOperationSafeForIncrementalSync));
+    if (meta.source === 'import') return hasOnlySafeNonGeometryChanges(prev, next);
+    return false;
+  }
 
+  private syncIncremental(prev: MoppleProject, next: MoppleProject) {
+    const sunOrGeoChanged =
+      JSON.stringify(prev.metadata.sun) !== JSON.stringify(next.metadata.sun) ||
+      JSON.stringify(prev.metadata.geo) !== JSON.stringify(next.metadata.geo);
+    const lightingChanged = JSON.stringify(prev.lighting) !== JSON.stringify(next.lighting);
+
+    const prevMats = new Map(prev.materials.map(m => [m.id, m]));
+    const nextMats = new Map(next.materials.map(m => [m.id, m]));
+    const matChanged = (id?: string) => Boolean(id && JSON.stringify(prevMats.get(id)) !== JSON.stringify(nextMats.get(id)));
+
+    const prevRooms = new Map(prev.building.rooms.map(r => [r.id, r]));
+    const nextRooms = new Map(next.building.rooms.map(r => [r.id, r]));
+    const prevWalls = new Map(prev.building.walls.map(w => [w.id, w]));
+    const nextWalls = new Map(next.building.walls.map(w => [w.id, w]));
+
+    const roomWallLookup = (rooms: Map<string, MoppleProject['building']['rooms'][number]>, wallId: string) => {
+      for (const room of rooms.values()) if (room.boundary.some(e => e.wallId === wallId)) return room;
+      return undefined;
+    };
+
+    const buildingSlotChanged = (prevId?: string, nextId?: string) => prevId !== nextId || matChanged(nextId);
+
+    const materialsDefChanged = JSON.stringify(prev.materials) !== JSON.stringify(next.materials);
+    const anyRoomOrWallChanged =
+      materialsDefChanged ||
+      next.building.rooms.some(r => JSON.stringify(prevRooms.get(r.id)?.materials) !== JSON.stringify(r.materials)) ||
+      next.building.walls.some(w => prevWalls.get(w.id)?.materialId !== w.materialId);
+
+    const prevObjects = new Map(prev.interior.objects.map(o => [o.id, o]));
+    const changedObjects = next.interior.objects.filter(obj => {
+      const old = prevObjects.get(obj.id);
+      if (!old) return true;
+      if (old.materialId !== obj.materialId || JSON.stringify(old.materialOverrides) !== JSON.stringify(obj.materialOverrides)) return true;
+      if (matChanged(obj.materialId)) return true;
+      return Boolean(obj.materialOverrides?.some(ov => matChanged(ov.materialId)));
+    });
+
+    if (!sunOrGeoChanged && !lightingChanged && !anyRoomOrWallChanged && changedObjects.length === 0) return;
+
+    if (anyRoomOrWallChanged) {
+      const resolve = createDesignMaterialResolver(next);
+      const before = new Set<THREE.Material>();
+      const after = new Set<THREE.Material>();
+      const collect = (target: Set<THREE.Material>) => {
+        this.buildingGroup.traverse(node => {
+          if (node instanceof THREE.Mesh) {
+            for (const m of Array.isArray(node.material) ? node.material : [node.material]) target.add(m);
+          }
+        });
+      };
+      collect(before);
+
+      this.buildingGroup.traverse(node => {
+        if (!(node instanceof THREE.Mesh)) return;
+        let nextMat: THREE.MeshPhysicalMaterial | undefined;
+        if (typeof node.userData.roomId === 'string') {
+          const pId = prevRooms.get(node.userData.roomId)?.materials?.floor;
+          const nId = nextRooms.get(node.userData.roomId)?.materials?.floor;
+          if (buildingSlotChanged(pId, nId)) nextMat = resolve(nId, '#c4b59f', 'floor');
+        } else if (node.userData.isCeiling && typeof node.userData.ceilingRoomId === 'string') {
+          const pr = prevRooms.get(node.userData.ceilingRoomId), nr = nextRooms.get(node.userData.ceilingRoomId);
+          const pId = pr?.materials?.ceiling ?? pr?.materials?.wall;
+          const nId = nr?.materials?.ceiling ?? nr?.materials?.wall;
+          if (buildingSlotChanged(pId, nId)) nextMat = resolve(nId, '#ded9cf', 'wall');
+        } else if (typeof node.userData.wallId === 'string') {
+          const pw = prevWalls.get(node.userData.wallId), nw = nextWalls.get(node.userData.wallId);
+          const pr = roomWallLookup(prevRooms, node.userData.wallId), nr = roomWallLookup(nextRooms, node.userData.wallId);
+          const pId = pw?.materialId ?? pr?.materials?.wall;
+          const nId = nw?.materialId ?? nr?.materials?.wall;
+          if (buildingSlotChanged(pId, nId)) nextMat = resolve(nId, '#ded9cf', 'wall');
+        } else if (typeof node.userData.roofMaterialId === 'string') {
+          if (matChanged(node.userData.roofMaterialId)) nextMat = resolve(node.userData.roofMaterialId, '#363d3a');
+        } else if (typeof node.userData.slatMaterialId === 'string') {
+          if (matChanged(node.userData.slatMaterialId)) nextMat = resolve(node.userData.slatMaterialId);
+        } else if (typeof node.userData.doorMaterialId === 'string') {
+          if (matChanged(node.userData.doorMaterialId || undefined)) nextMat = resolve(node.userData.doorMaterialId || undefined, '#8c6e52');
+        } else if (typeof node.userData.glazingMaterialId === 'string') {
+          if (matChanged(node.userData.glazingMaterialId)) nextMat = resolve(node.userData.glazingMaterialId, '#a8c6be');
+        }
+        if (nextMat) {
+          node.material = node.userData.cutawayHeight !== undefined ? nextMat.clone() : nextMat;
+        }
+      });
+
+      collect(after);
+      for (const old of before) if (!after.has(old)) old.dispose();
+    }
+
+    if (changedObjects.length > 0) {
+      for (const obj of changedObjects) {
+        const existing = this.furnitureGroup.getObjectByName(obj.id);
+        if (existing) {
+          this.furnitureGroup.remove(existing);
+          disposeTree(existing);
+        }
+        this.furnitureGroup.add(createFurnitureMesh(obj, this.materialsMap));
+      }
+    }
+
+    if (lightingChanged) {
+      const sameStructure =
+        prev.lighting.length === next.lighting.length &&
+        next.lighting.every((light, i) => light.id === prev.lighting[i].id && light.type === prev.lighting[i].type);
+      if (sameStructure) {
+        for (const light of next.lighting) {
+          const node = this.lightingGroup.getObjectByName(light.id);
+          if (light.type === 'ambient' && node instanceof THREE.AmbientLight) {
+            node.color.set(light.color); node.intensity = light.intensity;
+          } else if (light.type === 'directional' && node instanceof THREE.DirectionalLight) {
+            node.color.set(light.color); node.intensity = light.intensity;
+            node.position.set(light.position.x, light.position.y, light.position.z);
+            node.target.position.set(light.target.x, light.target.y, light.target.z);
+            node.target.updateMatrixWorld();
+          } else if (light.type === 'point' && node instanceof THREE.PointLight) {
+            node.color.set(light.color); node.intensity = light.intensity; node.distance = light.range;
+            node.position.set(light.position.x, light.position.y, light.position.z);
+          }
+        }
+      } else {
+        this.clearGroup(this.lightingGroup);
+        const courtyard = next.project.id === 'courtyard_residence';
+        for (const light of next.lighting) createDesignLightNode(light, courtyard, this.lightingGroup);
+        this.bindActiveLights();
+      }
+    }
+
+    if (anyRoomOrWallChanged || changedObjects.length > 0) this.applyVisibility();
+    if (sunOrGeoChanged || lightingChanged) {
+      this.sunPreview = null;
+      this.updateSolarLighting();
+    } else if (anyRoomOrWallChanged || changedObjects.length > 0) {
+      this.invalidate();
+    }
+  }
+
+  private bindActiveLights() {
     this.activeSunLight = (this.lightingGroup.getObjectByName('light_sun') as THREE.DirectionalLight) ||
       (this.lightingGroup.children.find(c => c instanceof THREE.DirectionalLight) as THREE.DirectionalLight) || null;
     this.activeAmbientLight = null;
@@ -572,6 +716,15 @@ export class Canvas3D {
       if (node instanceof THREE.AmbientLight) this.activeAmbientLight = node;
     });
     if (!this.activeSunLight) { this.activeSunLight = new THREE.DirectionalLight(); this.lightingGroup.add(this.activeSunLight); }
+  }
+
+  private rebuildScene() {
+    this.sunPreview = null;
+    this.clearGroup(this.buildingGroup); this.clearGroup(this.furnitureGroup); this.clearGroup(this.lightingGroup);
+    const next = buildDesignScene(this.project);
+    this.buildingGroup.add(next.building); this.furnitureGroup.add(...[...next.furniture.children]); this.lightingGroup.add(next.lighting);
+
+    this.bindActiveLights();
 
     this.applyVisibility();
     this.updateSolarLighting();

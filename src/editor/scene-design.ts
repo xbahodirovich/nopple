@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { MoppleProject, MoppleMaterial } from '../project/schema.ts';
+import type { MoppleProject, MoppleLight, MoppleMaterial } from '../project/schema.ts';
+import type { MoppleOperation } from '../project/operations.ts';
 import { createProjectViews } from '../project/adapters.ts';
 import { createFurnitureMesh } from './furniture.ts';
 import {
@@ -10,24 +11,71 @@ import {
   getLawnTexture,
 } from './textures.ts';
 
-export function disposeTree(root: THREE.Object3D): void {
-  const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>();
-  root.traverse(node => {
-    if (node instanceof THREE.Mesh || node instanceof THREE.Line) {
-      geometries.add(node.geometry);
-      for (const material of Array.isArray(node.material) ? node.material : [node.material]) materials.add(material);
-    }
-    if (node instanceof THREE.DirectionalLight || node instanceof THREE.PointLight || node instanceof THREE.SpotLight) node.shadow.dispose();
-  });
-  geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); root.clear();
+export function isOperationSafeForIncrementalSync(op: MoppleOperation): boolean {
+  switch (op.type) {
+    case 'update_sun':
+    case 'update_lighting':
+    case 'update_geo':
+    case 'rename_project':
+    case 'update_design_brief':
+    case 'change_material':
+    case 'change_room_style':
+      return true;
+    case 'update_room':
+      return op.changes.height === undefined;
+    case 'update_wall':
+      return op.changes.thickness === undefined && op.changes.height === undefined;
+    default:
+      return false;
+  }
 }
 
-export function buildDesignScene(project: MoppleProject) {
-  const views = createProjectViews(project).scene;
-  const building = new THREE.Group(), furniture = new THREE.Group(), lighting = new THREE.Group();
+export function hasOnlySafeNonGeometryChanges(prev: MoppleProject, next: MoppleProject): boolean {
+  if (prev === next) return true;
+  if (prev.project.id !== next.project.id) return false;
+  const pb = prev.building, nb = next.building;
+  if (
+    pb.floors.length !== nb.floors.length ||
+    pb.rooms.length !== nb.rooms.length ||
+    pb.walls.length !== nb.walls.length ||
+    pb.doors.length !== nb.doors.length ||
+    pb.windows.length !== nb.windows.length ||
+    prev.interior.objects.length !== next.interior.objects.length
+  ) return false;
+  if (
+    JSON.stringify(pb.floors) !== JSON.stringify(nb.floors) ||
+    JSON.stringify(pb.doors) !== JSON.stringify(nb.doors) ||
+    JSON.stringify(pb.windows) !== JSON.stringify(nb.windows)
+  ) return false;
+  for (let i = 0; i < pb.walls.length; i++) {
+    const a = pb.walls[i], b = nb.walls[i];
+    if (
+      a.id !== b.id || a.floorId !== b.floorId || a.thickness !== b.thickness || a.height !== b.height ||
+      a.start.x !== b.start.x || a.start.z !== b.start.z || a.end.x !== b.end.x || a.end.z !== b.end.z
+    ) return false;
+  }
+  for (let i = 0; i < pb.rooms.length; i++) {
+    const a = pb.rooms[i], b = nb.rooms[i];
+    if (a.id !== b.id || a.floorId !== b.floorId || a.height !== b.height || JSON.stringify(a.boundary) !== JSON.stringify(b.boundary)) return false;
+  }
+  for (let i = 0; i < prev.interior.objects.length; i++) {
+    const a = prev.interior.objects[i], b = next.interior.objects[i];
+    if (
+      a.id !== b.id || a.kind !== b.kind || a.assetId !== b.assetId || a.roomId !== b.roomId ||
+      JSON.stringify(a.position) !== JSON.stringify(b.position) ||
+      JSON.stringify(a.rotation) !== JSON.stringify(b.rotation) ||
+      JSON.stringify(a.scale) !== JSON.stringify(b.scale) ||
+      JSON.stringify(a.size) !== JSON.stringify(b.size)
+    ) return false;
+  }
+  return true;
+}
+
+export function createDesignMaterialResolver(project: MoppleProject) {
+  const courtyard = project.project.id === 'courtyard_residence';
   const definitions = new Map(project.materials.map(m => [m.id, m]));
-  const cache = new Map<string, THREE.MeshStandardMaterial>();
-  function material(id?: string, color = '#ded9cf', kind: 'floor' | 'wall' | 'other' = 'other') {
+  const cache = new Map<string, THREE.MeshPhysicalMaterial>();
+  return function material(id?: string, color = '#ded9cf', kind: 'floor' | 'wall' | 'other' = 'other') {
     const key = `${id ?? color}_${kind}`;
     let result = cache.get(key);
     if (!result) {
@@ -76,7 +124,44 @@ export function buildDesignScene(project: MoppleProject) {
       cache.set(key, result);
     }
     return result;
+  };
+}
+
+export function createDesignLightNode(light: MoppleLight, courtyard: boolean, lightingGroup: THREE.Group): THREE.Light {
+  let node: THREE.Light;
+  if (light.type === 'ambient') node = new THREE.AmbientLight(light.color, light.intensity);
+  else if (light.type === 'directional') {
+    const sun = new THREE.DirectionalLight(light.color, light.intensity);
+    sun.position.set(light.position.x, light.position.y, light.position.z);
+    sun.target.position.set(light.target.x, light.target.y, light.target.z); lightingGroup.add(sun.target);
+    sun.castShadow = true; sun.shadow.mapSize.set(courtyard?2048:1024, courtyard?2048:1024); sun.shadow.bias = -.0004; sun.shadow.normalBias = .035;
+    Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, far: 100 }); sun.shadow.camera.updateProjectionMatrix(); node = sun;
+  } else {
+    const point = new THREE.PointLight(light.color, light.intensity, light.range);
+    point.position.set(light.position.x, light.position.y, light.position.z); node = point;
   }
+  node.name = light.id;
+  lightingGroup.add(node);
+  return node;
+}
+
+export function disposeTree(root: THREE.Object3D): void {
+  const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>();
+  root.traverse(node => {
+    if (node instanceof THREE.Mesh || node instanceof THREE.Line) {
+      geometries.add(node.geometry);
+      for (const material of Array.isArray(node.material) ? node.material : [node.material]) materials.add(material);
+    }
+    if (node instanceof THREE.DirectionalLight || node instanceof THREE.PointLight || node instanceof THREE.SpotLight) node.shadow.dispose();
+  });
+  geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); root.clear();
+}
+
+export function buildDesignScene(project: MoppleProject) {
+  const views = createProjectViews(project).scene;
+  const building = new THREE.Group(), furniture = new THREE.Group(), lighting = new THREE.Group();
+  const definitions = new Map(project.materials.map(m => [m.id, m]));
+  const material = createDesignMaterialResolver(project);
 
   // Architectural site ground plinth (procedural grass)
   const courtyard = project.project.id === 'courtyard_residence';
@@ -133,7 +218,7 @@ export function buildDesignScene(project: MoppleProject) {
     const shape = new THREE.Shape(room.polygon.map(point => new THREE.Vector2(point.x, -point.z)));
     const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .18, bevelEnabled: false }), material('house_stone', '#363d3a'));
     roof.rotation.x = -Math.PI / 2; roof.position.y = topFloor!.elevation + topFloor!.height + .08;
-    roof.castShadow = true; roof.receiveShadow = true; roof.name = `roof_${room.id}`; roof.userData.isRoof = true;
+    roof.castShadow = true; roof.receiveShadow = true; roof.name = `roof_${room.id}`; roof.userData.isRoof = true; roof.userData.roofMaterialId = 'house_stone';
     building.add(roof);
   }
 
@@ -176,7 +261,8 @@ export function buildDesignScene(project: MoppleProject) {
         // Door frame and door panel with metallic handle
         const frameMat = material(undefined, '#c5b7a2');
         const doorPanelMat = material(opening.materialId, '#8c6e52');
-        box(left, right, bottom, top, .045, doorPanelMat);
+        const doorPanel = box(left, right, bottom, top, .045, doorPanelMat);
+        if (doorPanel) doorPanel.userData.doorMaterialId = opening.materialId ?? '';
         box(left-.025, left + .04, bottom, top+.025, wall.thickness+.04, frameMat);
         box(right - .04, right+.025, bottom, top+.025, wall.thickness+.04, frameMat);
         box(left, right, top - .04, top+.025, wall.thickness+.04, frameMat);
@@ -191,7 +277,7 @@ export function buildDesignScene(project: MoppleProject) {
         box(left + frame, right - frame, bottom, bottom + frame, wall.thickness+.025, frameMaterial); box(left + frame, right - frame, top - frame, top, wall.thickness+.025, frameMaterial);
         if(opening.width>1.4)box((left+right)/2-.012,(left+right)/2+.012,bottom+frame,top-frame,.07,frameMaterial);
         const pane=box(left + frame, right - frame, bottom + frame, top - frame, .012, material(opening.materialId ?? 'house_glass', '#a8c6be'));
-        if(pane){pane.castShadow=false;pane.name=`glazing_${opening.id}`;}
+        if(pane){pane.castShadow=false;pane.name=`glazing_${opening.id}`;pane.userData.glazingMaterialId=opening.materialId ?? 'house_glass';}
         const sill=box(left-.045,right+.045,bottom-.035,bottom,wall.thickness+.12,material(undefined,'#bab7ae'));
         if(sill)sill.name=`sill_${opening.id}`;
       }
@@ -207,24 +293,10 @@ export function buildDesignScene(project: MoppleProject) {
     for(let i=0;i<33;i++) {
       const slat=new THREE.Mesh(new THREE.BoxGeometry(.055,2.65,.1),timber);
       slat.position.set((.2+i*.082)*siteScale,1.36,10.13*siteScale);slat.castShadow=true;slat.receiveShadow=true;
-      slat.userData.floorId='ground';building.add(slat);
+      slat.userData.floorId='ground';slat.userData.slatMaterialId='oak';building.add(slat);
     }
   }
   for (const object of project.interior.objects) furniture.add(createFurnitureMesh(object, definitions));
-  for (const light of project.lighting) {
-    let node: THREE.Light;
-    if (light.type === 'ambient') node = new THREE.AmbientLight(light.color, light.intensity);
-    else if (light.type === 'directional') {
-      const sun = new THREE.DirectionalLight(light.color, light.intensity);
-      sun.position.set(light.position.x, light.position.y, light.position.z);
-      sun.target.position.set(light.target.x, light.target.y, light.target.z); lighting.add(sun.target);
-      sun.castShadow = true; sun.shadow.mapSize.set(courtyard?2048:1024, courtyard?2048:1024); sun.shadow.bias = -.0004; sun.shadow.normalBias = .035;
-      Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, far: 100 }); sun.shadow.camera.updateProjectionMatrix(); node = sun;
-    } else {
-      const point = new THREE.PointLight(light.color, light.intensity, light.range);
-      point.position.set(light.position.x, light.position.y, light.position.z); node = point;
-    }
-    node.name = light.id; lighting.add(node);
-  }
+  for (const light of project.lighting) createDesignLightNode(light, courtyard, lighting);
   return { building, furniture, lighting };
 }

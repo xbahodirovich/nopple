@@ -99,3 +99,23 @@ first frame.
 
 Not broken, verified working: on-demand render loop, pixel-ratio cap, disposal hygiene,
 landing-page isolation from Three.js.
+
+## Operation classification & incremental sync (Fix 2)
+
+`MoppleProjectEngine` commits changes through `applyOperations` (direct UI controls such as `#sunlight`, lighting presets, room/wall/object inputs, and 3D/2D drags), `importProject` (used by `applyDesignPreview` after AI/local prompts and `[data-finish]` preset switching), and `undo` / `redo` / `loadProject`. Previously, every subscriber (`Canvas3D` main 3D view, `Canvas3D` furnished 2D plan, and `createArchitecturalPlan` SVG view) ran a full rebuild on every commit.
+
+Every `MoppleOperation['type']` in `src/project/operations.ts` classifies into four sync categories:
+
+| Category | Operations | Project fields changed | 3D & Furnished Plan (`Canvas3D`) action | Architectural SVG Plan action |
+|---|---|---|---|---|
+| **Geometry (structural)** | `create_house`, `add_floor`, `create_room`, `remove_room`, `resize_room`, `add_wall`, `move_wall`, `remove_wall`, `add_door`, `add_window`, `update_room` (with `height`), `update_wall` (with `thickness` or `height`) | Building topology, room polygons/heights, wall endpoints/dimensions, openings | **Full rebuild** (`rebuildScene()`) — disposes & recreates affected building/cutaway/roof meshes | Redraw SVG |
+| **Furniture inventory / transforms** | `add_object`, `remove_object`, `scale_object`, `move_object` | `interior.objects` list, transforms, room assignments, stair ceiling cutouts | **Full rebuild** (`rebuildScene()`) fallback (conservative: stairs carve floor/ceiling slab cutouts and selection bounds track footprints) | Redraw SVG |
+| **Materials & finishes (non-geometric)** | `change_material`, `change_room_style`, `update_wall` (`materialId` only), `update_room` (`materials`, `name`, `type`, `style` only) | `materials[]`, room finish slots, wall `materialId`, furniture `materialId`/`materialOverrides` | **Safe in-place sync** — updates/rebinds only affected building slot materials & touched furniture groups; preserves all building geometries and untouched materials | Skip SVG redraw unless room `name`/`type` changed |
+| **Lighting & sun** | `update_sun`, `update_lighting`, `update_geo` | `metadata.sun`, `lighting[]`, `metadata.geo` | **Safe in-place sync** — `updateSolarLighting()` updates sun position/color/shadows/sky dome/heliodon; `lighting` updates `lightingGroup` lights in-place with zero mesh/material disposal | Skip SVG redraw |
+| **Metadata only** | `rename_project`, `update_design_brief` | `project.name`, `metadata.designBrief` | **No-op** (keep existing scene; no render needed) | Skip SVG redraw |
+
+### Safety guards & fallbacks
+
+1. **`importProject` (`applyDesignPreview` / `[data-finish]`):** Diffs previous vs. next snapshots structurally before choosing the fast path — any change to floors, doors, windows, wall geometry (`start`/`end`/`thickness`/`height`), room geometry (`boundary`/`height`), or object list/transforms (`position`/`rotation`/`scale`/`size`/`kind`/`assetId`/`roomId`) falls back to `rebuildScene()`.
+2. **`undo`, `redo`, `loadProject`, and unknown sources:** Always run `rebuildScene()` for deterministic state restoration.
+3. **Dev verification flag (`?fullrebuild=1`):** When `import.meta.env.DEV` is true and `?fullrebuild=1` is present, `Canvas3D` forces `rebuildScene()` on every commit so tests can compare incremental vs. full-rebuild pixels directly.

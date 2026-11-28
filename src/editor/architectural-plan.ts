@@ -6,8 +6,17 @@ import {DEFAULT_FURNITURE_SIZES} from '../project/furniture-dimensions.ts';
 const getFurnitureFootprint=(o:ReturnType<MoppleProjectEngine['getSnapshot']>['interior']['objects'][number])=>({width:(o.size?.x??DEFAULT_FURNITURE_SIZES[o.kind].width)*o.scale.x,depth:(o.size?.z??DEFAULT_FURNITURE_SIZES[o.kind].depth)*o.scale.z});
 
 export function createArchitecturalPlan(container:HTMLElement,engine:MoppleProjectEngine,onSelect:(entity:SelectedEntity)=>void){
- const ns='http://www.w3.org/2000/svg';let floorId=engine.getSnapshot().building.floors[0]?.id,selected:string|undefined,dimensions=true,interiorDimensions=false;
+ const ns='http://www.w3.org/2000/svg';let prev=engine.getSnapshot(),floorId=prev.building.floors[0]?.id,selected:string|undefined,dimensions=true,interiorDimensions=false;
  const svg=document.createElementNS(ns,'svg');svg.setAttribute('aria-label','Architectural floor plan with rooms, dimensions, doors and furniture');container.append(svg);
+ const hasPlanGeometryOrLabelChange=(a:typeof prev,b:typeof prev)=>{
+  if(a===b)return false;
+  if(a.building.floors.length!==b.building.floors.length||a.building.walls.length!==b.building.walls.length||a.building.rooms.length!==b.building.rooms.length||a.building.doors.length!==b.building.doors.length||a.building.windows.length!==b.building.windows.length||a.interior.objects.length!==b.interior.objects.length)return true;
+  if(JSON.stringify(a.building.floors)!==JSON.stringify(b.building.floors)||JSON.stringify(a.building.doors)!==JSON.stringify(b.building.doors)||JSON.stringify(a.building.windows)!==JSON.stringify(b.building.windows))return true;
+  for(let i=0;i<a.building.walls.length;i++){const x=a.building.walls[i],y=b.building.walls[i];if(x.id!==y.id||x.floorId!==y.floorId||x.thickness!==y.thickness||x.height!==y.height||x.start.x!==y.start.x||x.start.z!==y.start.z||x.end.x!==y.end.x||x.end.z!==y.end.z)return true;}
+  for(let i=0;i<a.building.rooms.length;i++){const x=a.building.rooms[i],y=b.building.rooms[i];if(x.id!==y.id||x.name!==y.name||x.type!==y.type||x.floorId!==y.floorId||x.height!==y.height||JSON.stringify(x.boundary)!==JSON.stringify(y.boundary))return true;}
+  for(let i=0;i<a.interior.objects.length;i++){const x=a.interior.objects[i],y=b.interior.objects[i];if(x.id!==y.id||x.kind!==y.kind||x.assetId!==y.assetId||x.roomId!==y.roomId||JSON.stringify(x.position)!==JSON.stringify(y.position)||JSON.stringify(x.rotation)!==JSON.stringify(y.rotation)||JSON.stringify(x.scale)!==JSON.stringify(y.scale)||JSON.stringify(x.size)!==JSON.stringify(y.size))return true;}
+  return false;
+ };
  function draw(){
   const active=document.activeElement;const focused=active&&svg.contains(active)?active.getAttribute('data-entity-id'):null;
   svg.replaceChildren();const p=engine.getSnapshot(),walls=p.building.walls.filter(w=>w.floorId===floorId);if(!walls.length)return;
@@ -46,5 +55,5 @@ export function createArchitecturalPlan(container:HTMLElement,engine:MoppleProje
   text(`${p.building.floors.find(f=>f.id===floorId)?.name??''} · centerlines · meters`,(minX+maxX)/2,maxZ+1.05,.32);
   if(focused)svg.querySelector<SVGElement>(`[data-entity-id="${CSS.escape(focused)}"]`)?.focus();
  }
- const unsubscribe=engine.subscribe(draw);draw();return{setDimensions(value:boolean){dimensions=value;draw();},setInteriorDimensions(value:boolean){interiorDimensions=value;draw();},download(){const previous=dimensions;dimensions=true;draw();const copy=svg.cloneNode(true) as SVGElement;copy.setAttribute('xmlns',ns);copy.setAttribute('width','1600');copy.setAttribute('height','1600');const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'}));const link=document.createElement('a');link.href=url;link.download=`nopple-measured-plan-${floorId}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);dimensions=previous;draw();},setFloor(id:string){floorId=id;draw();},setSelection(entity:SelectedEntity|null){selected=entity?.id;draw();},destroy(){unsubscribe();svg.remove();}};
+ const unsubscribe=engine.subscribe(p=>{if(hasPlanGeometryOrLabelChange(prev,p)){prev=p;draw();}else prev=p;});draw();return{setDimensions(value:boolean){dimensions=value;draw();},setInteriorDimensions(value:boolean){interiorDimensions=value;draw();},download(){const previous=dimensions;dimensions=true;draw();const copy=svg.cloneNode(true) as SVGElement;copy.setAttribute('xmlns',ns);copy.setAttribute('width','1600');copy.setAttribute('height','1600');const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'}));const link=document.createElement('a');link.href=url;link.download=`nopple-measured-plan-${floorId}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);dimensions=previous;draw();},setFloor(id:string){floorId=id;draw();},setSelection(entity:SelectedEntity|null){selected=entity?.id;draw();},destroy(){unsubscribe();svg.remove();}};
 }
