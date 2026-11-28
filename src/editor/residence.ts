@@ -34,19 +34,26 @@ $('#residence').innerHTML=`
 <div class="design-workspace">
 <aside class="brief"><h2>Your brief</h2><dl id="brief-facts"></dl><div class="brief-divider"></div><p class="selection-hint">Select a room or object to shape the details.</p><label class="target-label" for="target-picker">Select a room or item</label><select id="target-picker" aria-label="Select a room or item"></select><div id="selected-title">Living room</div><form id="edit-form"><label for="request">What would you like to change?</label><textarea id="request" rows="3" placeholder="Make the sofa olive green"></textarea><button class="primary" type="submit">Preview change ${arrow}</button></form><p class="local-note">Local edits · AI not connected</p><p id="edit-status" role="status"></p><button id="undo" disabled>${icon('M9 5 4 10l5 5 M4 10h9a6 6 0 0 1 0 12')} Undo change</button><a class="advanced-link" href="${homeId?`/advanced?home=${encodeURIComponent(homeId)}`:'/advanced?source=courtyard'}">Open full editor ${arrow}</a></aside>
 <div class="model-workspace" data-view="split"><nav class="view-tabs" aria-label="Design view"><button data-view="plan" aria-pressed="false">Plan</button><button data-view="split" aria-pressed="true">Split</button><button data-view="model" aria-pressed="false">3D</button></nav><div class="level-tabs" role="group" aria-label="Visible level"><button data-floor="" aria-pressed="true">All levels</button>${initial.building.floors.map(f=>`<button data-floor="${escapeHtml(f.id)}" aria-pressed="false">${escapeHtml(f.name)}</button>`).join('')}</div><div id="plan-view" aria-label="Floor plan"><div class="plan-style-tabs" aria-label="Plan style"><button data-plan-style="architectural" aria-pressed="true">Architectural</button><button data-plan-style="furnished" aria-pressed="false">Furnished</button></div><div id="architecture-plan"></div><div id="furnished-plan" hidden></div></div><div id="model-view" aria-label="Interactive courtyard house"></div><div class="model-caption"><span>The residence</span><span>Drag to orbit · Scroll to zoom</span><button id="reset-camera" aria-label="Reset camera">${icon('M4 10a8 8 0 1 1 1 9 M4 4v6h6')}</button></div></div>
-<aside class="properties"><h2>Properties</h2><div class="property-tabs"><button data-property="room" aria-pressed="true">Room</button><button data-property="material" aria-pressed="false">Material</button><button data-property="view" aria-pressed="false">View</button></div><img id="room-thumbnail" alt="Current living room rendering"><h3 id="property-name">Living room</h3><div id="property-content"></div></aside>
+<aside class="properties"><h2>Properties</h2><div class="property-tabs"><button data-property="room" aria-pressed="true">Room</button><button data-property="material" aria-pressed="false">Material</button><button data-property="view" aria-pressed="false">View</button></div><div class="room-thumb-frame"><img id="room-thumbnail" alt="Current living room rendering"><button type="button" class="card-refresh card-refresh-compact" hidden aria-label="Out of date · Click to refresh"><span>Out of date</span><small>Refresh</small></button></div><h3 id="property-name">Living room</h3><div id="property-content"></div></aside>
 </div></section>
-<div class="lower-grid"><section class="comparison" aria-labelledby="compare-title"><header><h2 id="compare-title">Find your finish.</h2><label class="sun-control">${icon('M12 3V1 M12 23v-2 M3 12H1 M23 12h-2 M5 5 3 3 M21 21l-2-2 M5 19l-2 2 M21 3l-2 2 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0')} <span>Sunlight</span><input id="sunlight" type="range" min="10" max="75" value="48" aria-label="Sun elevation"></label></header><div class="options">${finishOptions.map((f,i)=>`<button class="finish" data-finish="${f.id}" aria-pressed="${i===0}"><span class="render-placeholder"><img id="finish-${f.id}" alt="${f.name} living room"><span>Rendering room…</span></span><span class="finish-label"><i style="background:${f.color}"></i>${f.name}<span class="radio"></span></span></button>`).join('')}</div></section>
-<section class="delivery" aria-labelledby="delivery-title"><header><h2 id="delivery-title">Ready for the next chapter.</h2><small>Concept design</small></header><div class="delivery-body"><div class="exterior-image"><img id="exterior" alt="The residence exterior"><span>Rendering exterior…</span></div><div class="delivery-links"><button data-action="plan">${icon('M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h6')}Floor plans ${arrow}</button><button data-action="room">${icon('M3 3h18v18H3z M3 16l6-6 5 5 3-3 4 4')}Room view ${arrow}</button><button data-action="project">${icon('M3 5h7l2 3h9v13H3z')}Project file ${arrow}</button><button class="primary" data-action="share">${icon('M12 16V3m-4 4 4-4 4 4 M5 11v10h14V11')}Share home</button></div></div></section></div><p class="page-footnote">An editable concept home. Views are rendered from this project. <span id="render-status" role="status"></span></p>
+<div class="lower-grid"><section class="comparison" aria-labelledby="compare-title"><header><h2 id="compare-title">Find your finish.</h2><label class="sun-control">${icon('M12 3V1 M12 23v-2 M3 12H1 M23 12h-2 M5 5 3 3 M21 21l-2-2 M5 19l-2 2 M21 3l-2 2 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0')} <span>Sunlight</span><input id="sunlight" type="range" min="10" max="75" value="48" aria-label="Sun elevation"></label></header><div class="options">${finishOptions.map((f,i)=>`<div class="finish-card"><button class="finish" data-finish="${f.id}" aria-pressed="${i===0}"><span class="render-placeholder"><img id="finish-${f.id}" alt="${f.name} living room"><span>Rendering room…</span></span><span class="finish-label"><i style="background:${f.color}"></i>${f.name}<span class="radio"></span></span></button><button type="button" class="card-refresh" hidden aria-label="Out of date · Click to refresh"><span>Out of date</span><small>Refresh</small></button></div>`).join('')}</div></section>
+<section class="delivery" aria-labelledby="delivery-title"><header><h2 id="delivery-title">Ready for the next chapter.</h2><small>Concept design</small></header><div class="delivery-body"><div class="exterior-image"><img id="exterior" alt="The residence exterior"><span>Rendering exterior…</span><button type="button" class="card-refresh" hidden aria-label="Out of date · Click to refresh"><span>Out of date</span><small>Refresh</small></button></div><div class="delivery-links"><button data-action="plan">${icon('M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h6')}Floor plans ${arrow}</button><button data-action="room">${icon('M3 3h18v18H3z M3 16l6-6 5 5 3-3 4 4')}Room view ${arrow}</button><button data-action="project">${icon('M3 5h7l2 3h9v13H3z')}Project file ${arrow}</button><button class="primary" data-action="share">${icon('M12 16V3m-4 4 4-4 4 4 M5 11v10h14V11')}Share home</button></div></div></section></div><p class="page-footnote">An editable concept home. Views are rendered from this project. <span id="render-status" role="status"></span></p>
 <dialog id="review"><header><h2>Review your change</h2><button id="close-review" aria-label="Close preview">×</button></header><img id="review-image" alt="Proposed design change"><p id="review-description"></p><footer><button id="discard">Keep current</button><button class="primary" id="apply">Apply change</button></footer></dialog>
 <dialog id="share-dialog"><header><h2>Share your home</h2><button id="close-share" aria-label="Close sharing">×</button></header><p>Anyone with this link can view this snapshot. The link cannot be revoked.</p><label for="share-address">Share address</label><input id="share-address" readonly><button id="copy-link" class="primary">Copy link</button><p id="share-status" role="status"></p></dialog>`;
 
 let selection:SelectedEntity={type:'room',id:initial.building.rooms.find(r=>r.type==='living_room')?.id??initial.building.rooms[0].id},pending:DesignPreview|undefined,propertyTab='room';
 let thumbnailRoom='living';
-const viewCache=new Map<string,string>();
-const captureCached=(revision:number,slot:string,render:()=>string)=>{const cacheKey=`${revision}:${slot}`;const hit=viewCache.get(cacheKey);if(hit)return hit;const dataUrl=render();if(viewCache.size>=24){const oldest=viewCache.keys().next().value;if(oldest!==undefined)viewCache.delete(oldest);}viewCache.set(cacheKey,dataUrl);return dataUrl;};
+const MAX_VIEW_CACHE_BYTES=20*1024*1024;
+type CachedView={url:string;bytes:number};
+const viewCache=new Map<string,CachedView>(),retiredBlobUrls=new Set<string>();
+let viewCacheBytes=0,roomThumbRevision=-1;
+const activePreviewUrls=()=>new Set(['#room-thumbnail','#exterior',...finishOptions.map(f=>`#finish-${f.id}`)].map(s=>document.querySelector<HTMLImageElement>(s)?.src).filter((s):s is string=>Boolean(s)));
+const sweepRetiredUrls=()=>{const active=activePreviewUrls();for(const url of retiredBlobUrls){if(!active.has(url)){URL.revokeObjectURL(url);retiredBlobUrls.delete(url);}}};
+const dataUrlToBlob=(dataUrl:string)=>{const comma=dataUrl.indexOf(',');if(comma===-1)return new Blob([dataUrl],{type:'text/plain'});const mime=dataUrl.slice(0,comma).match(/data:([^;]+)/)?.[1]??'image/png',raw=atob(dataUrl.slice(comma+1)),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:mime});};
+const captureCached=(revision:number,slot:string,render:()=>string)=>{const cacheKey=`${revision}:${slot}`,hit=viewCache.get(cacheKey);if(hit)return hit.url;const blob=dataUrlToBlob(render()),url=URL.createObjectURL(blob),bytes=blob.size;if(bytes<=MAX_VIEW_CACHE_BYTES){while(viewCache.size>0&&viewCacheBytes+bytes>MAX_VIEW_CACHE_BYTES){const oldest=viewCache.keys().next().value;if(oldest===undefined)break;const evicted=viewCache.get(oldest)!;viewCache.delete(oldest);viewCacheBytes-=evicted.bytes;if(evicted.url.startsWith('blob:'))retiredBlobUrls.add(evicted.url);}viewCache.set(cacheKey,{url,bytes});viewCacheBytes+=bytes;}else if(url.startsWith('blob:'))retiredBlobUrls.add(url);return url;};
+const setRoomThumbStale=(stale:boolean)=>{const frame=$('.room-thumb-frame'),btn=$<HTMLButtonElement>('.room-thumb-frame .card-refresh'),hasImg=$<HTMLImageElement>('#room-thumbnail').hasAttribute('src');frame.classList.toggle('stale',stale&&hasImg);btn.hidden=!(stale&&hasImg);};
 const scheduleIdle=()=>new Promise<void>(resolve=>{const ric=(window as Window&{requestIdleCallback?:(cb:()=>void,opts?:{timeout:number})=>number}).requestIdleCallback;if(ric)ric(()=>resolve(),{timeout:400});else setTimeout(resolve,16);});
-const select=(entity:SelectedEntity|null)=>{if(!entity)return;selection=entity;model.setSelection(entity);plan.setSelection(entity);architecturePlan.setSelection(entity);selectionEditor.setSelection(entity);updateProperties();const room=selectedRoom();if(thumbnailRoom!==room.id){thumbnailRoom=room.id;const img=$<HTMLImageElement>('#room-thumbnail');if(img.offsetParent===null)return;const cached=viewCache.get(`${engine.revision}:thumb:${room.id}`);if(cached){img.src=cached;return;}img.removeAttribute('src');img.alt=`${room.name} room view`;const rev=engine.revision;requestAnimationFrame(()=>{try{if(thumbnailRoom!==room.id||engine.revision!==rev)return;img.src=captureCached(rev,`thumb:${room.id}`,()=>model.captureRoomView(room.id,320,210));}catch(error){showError(error);}});}};
+const select=(entity:SelectedEntity|null)=>{if(!entity)return;selection=entity;model.setSelection(entity);plan.setSelection(entity);architecturePlan.setSelection(entity);selectionEditor.setSelection(entity);updateProperties();const room=selectedRoom();if(thumbnailRoom!==room.id||roomThumbRevision!==engine.revision){thumbnailRoom=room.id;const img=$<HTMLImageElement>('#room-thumbnail');if(img.offsetParent===null){setRoomThumbStale(roomThumbRevision!==engine.revision);return;}const cached=viewCache.get(`${engine.revision}:thumb:${room.id}`);if(cached){img.onload=sweepRetiredUrls;img.src=cached.url;roomThumbRevision=engine.revision;setRoomThumbStale(false);return;}img.removeAttribute('src');img.alt=`${room.name} room view`;setRoomThumbStale(false);const rev=engine.revision;requestAnimationFrame(()=>{try{if(thumbnailRoom!==room.id||engine.revision!==rev)return;img.onload=sweepRetiredUrls;img.src=captureCached(rev,`thumb:${room.id}`,()=>model.captureRoomView(room.id,320,210));roomThumbRevision=rev;setRoomThumbStale(false);}catch(error){showError(error);}});}};
 const model=new Canvas3D($('#model-view'),{engine,onSelect:select,onError:showError});
 const plan=new Canvas3D($('#furnished-plan'),{engine,onSelect:select,onError:showError});
 const architecturePlan=createArchitecturalPlan($('#architecture-plan'),engine,select);
@@ -79,27 +86,40 @@ function updateProperties(){
 updateProperties();
 let renderSerial=0,cardsDirty=false,cardsRenderedRevision=-1,cardsRefreshTimer:number|undefined,lowerVisible=false;
 const frame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+const setPreviewCardsStale=(stale:boolean)=>{
+ document.querySelectorAll<HTMLElement>('.finish-card').forEach(card=>{
+  const holder=card.querySelector('.render-placeholder'),btn=card.querySelector<HTMLButtonElement>('.card-refresh'),ready=Boolean(holder?.classList.contains('loaded'));
+  if(holder)holder.classList.toggle('stale',stale&&ready);
+  if(btn)btn.hidden=!(stale&&ready);
+ });
+ const ext=$('.exterior-image'),extBtn=ext.querySelector<HTMLButtonElement>('.card-refresh'),extReady=ext.classList.contains('loaded');
+ ext.classList.toggle('stale',stale&&extReady);
+ if(extBtn)extBtn.hidden=!(stale&&extReady);
+ const status=$('#render-status');
+ if(stale){status.textContent='Out of date · Click to refresh';status.dataset.stale='true';}
+ else if(status.dataset.stale){delete status.dataset.stale;status.textContent='';}
+};
 async function renderCards(){
  const serial=++renderSerial,rev=engine.revision,p=engine.getSnapshot(),room=selectedRoom();
  if(cardsRefreshTimer!==undefined){clearTimeout(cardsRefreshTimer);cardsRefreshTimer=undefined;}
- cardsDirty=false;$('#render-status').textContent='Updating views…';
+ cardsDirty=false;delete $('#render-status').dataset.stale;$('#render-status').textContent='Updating views…';
  try{
   for(const finish of finishOptions){
    await scheduleIdle();await frame();
    if(serial!==renderSerial||engine.revision!==rev)return;
-   const img=$<HTMLImageElement>(`#finish-${finish.id}`);
+   const img=$<HTMLImageElement>(`#finish-${finish.id}`),card=img.closest('.finish-card');
+   img.onload=()=>{img.parentElement!.classList.add('loaded');img.parentElement!.classList.remove('stale');const btn=card?.querySelector<HTMLButtonElement>('.card-refresh');if(btn)btn.hidden=true;sweepRetiredUrls();};
    img.src=captureCached(rev,`finish:${room.id}:${finish.id}`,()=>model.captureAlternative(finishVariant(p,finish.id,room.id),room.id,720,470));
-   img.onload=()=>img.parentElement!.classList.add('loaded');
   }
   await scheduleIdle();await frame();
   if(serial!==renderSerial||engine.revision!==rev)return;
   thumbnailRoom=room.id;
   const thumb=$<HTMLImageElement>('#room-thumbnail');
-  if(thumb.offsetParent!==null)thumb.src=captureCached(rev,`thumb:${room.id}`,()=>model.captureRoomView(room.id,320,210));
+  if(thumb.offsetParent!==null){thumb.onload=sweepRetiredUrls;thumb.src=captureCached(rev,`thumb:${room.id}`,()=>model.captureRoomView(room.id,320,210));roomThumbRevision=rev;setRoomThumbStale(false);}
   const img=$<HTMLImageElement>('#exterior');
+  img.onload=()=>{img.parentElement!.classList.add('loaded');img.parentElement!.classList.remove('stale');const btn=img.parentElement!.querySelector<HTMLButtonElement>('.card-refresh');if(btn)btn.hidden=true;sweepRetiredUrls();};
   img.src=captureCached(rev,'exterior',()=>model.captureExteriorView('street',960,620));
-  img.onload=()=>img.parentElement!.classList.add('loaded');
-  cardsRenderedRevision=rev;$('#render-status').textContent='';
+  cardsRenderedRevision=rev;delete $('#render-status').dataset.stale;$('#render-status').textContent='';
  }catch(error){$('#render-status').textContent='Some views could not render. Reload to retry.';showError(error);}
 }
 const scheduleCardsRefresh=()=>{
@@ -125,12 +145,16 @@ engine.subscribe(()=>{
  updateProperties();
  renderSerial++;
  cardsDirty=cardsRenderedRevision!==engine.revision;
- if(cardsDirty){$('#render-status').textContent='Views paused while editing';if(lowerVisible)scheduleCardsRefresh();}
+ if(roomThumbRevision!==engine.revision)setRoomThumbStale(true);
+ if(cardsDirty){setPreviewCardsStale(true);if(lowerVisible)scheduleCardsRefresh();}
 });
-$('#render-status').onclick=()=>{if(cardsDirty)void renderCards();};
+document.querySelectorAll<HTMLButtonElement>('.card-refresh').forEach(btn=>btn.onclick=()=>{if(cardsDirty||roomThumbRevision!==engine.revision)void renderCards();});
+$('#render-status').onclick=()=>{if(cardsDirty||roomThumbRevision!==engine.revision)void renderCards();};
 if('IntersectionObserver' in window){
+ const visibleLowerSections=new Set<Element>();
  const observer=new IntersectionObserver(entries=>{
-  lowerVisible=entries.some(e=>e.isIntersecting);
+  for(const entry of entries){if(entry.isIntersecting)visibleLowerSections.add(entry.target);else visibleLowerSections.delete(entry.target);}
+  lowerVisible=visibleLowerSections.size>0;
   if(lowerVisible&&cardsDirty)scheduleCardsRefresh();
  },{threshold:0.5});
  document.querySelectorAll('.comparison,.delivery').forEach(el=>observer.observe(el));
@@ -179,7 +203,7 @@ $('#close-share').onclick=()=>$<HTMLDialogElement>('#share-dialog').close();$('#
 matchMedia('(max-width:600px)').addEventListener('change',event=>{if(event.matches&&$('.model-workspace').dataset.view==='split'){$('.model-workspace').dataset.view='model';document.querySelectorAll('button[data-view]').forEach(b=>b.setAttribute('aria-pressed',String((b as HTMLElement).dataset.view==='model')));}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSave();});
 window.addEventListener('beforeunload',flushSave);
-window.addEventListener('pagehide',()=>{flushSave();if(cardsRefreshTimer!==undefined)clearTimeout(cardsRefreshTimer);renderSerial++;model.destroy();plan.destroy();architecturePlan.destroy();selectionEditor.destroy();measurements.destroy();},{once:true});
+window.addEventListener('pagehide',()=>{flushSave();if(cardsRefreshTimer!==undefined)clearTimeout(cardsRefreshTimer);renderSerial++;for(const entry of viewCache.values())if(entry.url.startsWith('blob:'))URL.revokeObjectURL(entry.url);viewCache.clear();viewCacheBytes=0;for(const url of retiredBlobUrls)URL.revokeObjectURL(url);retiredBlobUrls.clear();model.destroy();plan.destroy();architecturePlan.destroy();selectionEditor.destroy();measurements.destroy();},{once:true});
 void renderCards();
 
 $('#target-picker').onchange=()=>{const [type,id]=$<HTMLSelectElement>('#target-picker').value.split(':');select({type:type as SelectedEntity['type'],id});};
