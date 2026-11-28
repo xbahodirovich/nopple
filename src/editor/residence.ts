@@ -43,7 +43,10 @@ $('#residence').innerHTML=`
 
 let selection:SelectedEntity={type:'room',id:initial.building.rooms.find(r=>r.type==='living_room')?.id??initial.building.rooms[0].id},pending:DesignPreview|undefined,propertyTab='room';
 let thumbnailRoom='living';
-const select=(entity:SelectedEntity|null)=>{if(!entity)return;selection=entity;model.setSelection(entity);plan.setSelection(entity);architecturePlan.setSelection(entity);selectionEditor.setSelection(entity);updateProperties();const room=selectedRoom();if(thumbnailRoom!==room.id){thumbnailRoom=room.id;const img=$<HTMLImageElement>('#room-thumbnail');img.removeAttribute('src');img.alt=`${room.name} room view`;requestAnimationFrame(()=>{try{img.src=model.captureRoomView(selectedRoom().id,320,210);}catch(error){showError(error);}});}};
+const viewCache=new Map<string,string>();
+const captureCached=(revision:number,slot:string,render:()=>string)=>{const cacheKey=`${revision}:${slot}`;const hit=viewCache.get(cacheKey);if(hit)return hit;const dataUrl=render();if(viewCache.size>=24){const oldest=viewCache.keys().next().value;if(oldest!==undefined)viewCache.delete(oldest);}viewCache.set(cacheKey,dataUrl);return dataUrl;};
+const scheduleIdle=()=>new Promise<void>(resolve=>{const ric=(window as Window&{requestIdleCallback?:(cb:()=>void,opts?:{timeout:number})=>number}).requestIdleCallback;if(ric)ric(()=>resolve(),{timeout:400});else setTimeout(resolve,16);});
+const select=(entity:SelectedEntity|null)=>{if(!entity)return;selection=entity;model.setSelection(entity);plan.setSelection(entity);architecturePlan.setSelection(entity);selectionEditor.setSelection(entity);updateProperties();const room=selectedRoom();if(thumbnailRoom!==room.id){thumbnailRoom=room.id;const img=$<HTMLImageElement>('#room-thumbnail');if(img.offsetParent===null)return;const cached=viewCache.get(`${engine.revision}:thumb:${room.id}`);if(cached){img.src=cached;return;}img.removeAttribute('src');img.alt=`${room.name} room view`;const rev=engine.revision;requestAnimationFrame(()=>{try{if(thumbnailRoom!==room.id||engine.revision!==rev)return;img.src=captureCached(rev,`thumb:${room.id}`,()=>model.captureRoomView(room.id,320,210));}catch(error){showError(error);}});}};
 const model=new Canvas3D($('#model-view'),{engine,onSelect:select,onError:showError});
 const plan=new Canvas3D($('#furnished-plan'),{engine,onSelect:select,onError:showError});
 const architecturePlan=createArchitecturalPlan($('#architecture-plan'),engine,select);
@@ -74,19 +77,65 @@ function updateProperties(){
  $('#undo').toggleAttribute('disabled',!engine.canUndo);
 }
 updateProperties();
-let renderSerial=0;
+let renderSerial=0,cardsDirty=false,cardsRenderedRevision=-1,cardsRefreshTimer:number|undefined,lowerVisible=false;
 const frame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
 async function renderCards(){
- const serial=++renderSerial,p=engine.getSnapshot();$('#render-status').textContent='Updating views…';
+ const serial=++renderSerial,rev=engine.revision,p=engine.getSnapshot(),room=selectedRoom();
+ if(cardsRefreshTimer!==undefined){clearTimeout(cardsRefreshTimer);cardsRefreshTimer=undefined;}
+ cardsDirty=false;$('#render-status').textContent='Updating views…';
  try{
-  for(const finish of finishOptions){await frame();if(serial!==renderSerial)return;const img=$<HTMLImageElement>(`#finish-${finish.id}`);img.src=model.captureAlternative(finishVariant(p,finish.id,selectedRoom().id),selectedRoom().id,720,470);img.onload=()=>img.parentElement!.classList.add('loaded');}
-  await frame();if(serial!==renderSerial)return;
-  thumbnailRoom=selectedRoom().id;$<HTMLImageElement>('#room-thumbnail').src=model.captureRoomView(thumbnailRoom,320,210);
-  const img=$<HTMLImageElement>('#exterior');img.src=model.captureExteriorView('street',960,620);img.onload=()=>img.parentElement!.classList.add('loaded');$('#render-status').textContent='';
+  for(const finish of finishOptions){
+   await scheduleIdle();await frame();
+   if(serial!==renderSerial||engine.revision!==rev)return;
+   const img=$<HTMLImageElement>(`#finish-${finish.id}`);
+   img.src=captureCached(rev,`finish:${room.id}:${finish.id}`,()=>model.captureAlternative(finishVariant(p,finish.id,room.id),room.id,720,470));
+   img.onload=()=>img.parentElement!.classList.add('loaded');
+  }
+  await scheduleIdle();await frame();
+  if(serial!==renderSerial||engine.revision!==rev)return;
+  thumbnailRoom=room.id;
+  const thumb=$<HTMLImageElement>('#room-thumbnail');
+  if(thumb.offsetParent!==null)thumb.src=captureCached(rev,`thumb:${room.id}`,()=>model.captureRoomView(room.id,320,210));
+  const img=$<HTMLImageElement>('#exterior');
+  img.src=captureCached(rev,'exterior',()=>model.captureExteriorView('street',960,620));
+  img.onload=()=>img.parentElement!.classList.add('loaded');
+  cardsRenderedRevision=rev;$('#render-status').textContent='';
  }catch(error){$('#render-status').textContent='Some views could not render. Reload to retry.';showError(error);}
 }
-engine.subscribe(()=>{try{localStorage.setItem(key,JSON.stringify(engine.getSnapshot()));void saveHome(engine.getSnapshot()).catch(()=>{});$('#save-status').textContent='Saved locally';}catch{$('#save-status').textContent='Storage full · Export to save';}updateProperties();void renderCards();});
-$('.advanced-link').onclick=()=>{try{localStorage.setItem(key,JSON.stringify(engine.getSnapshot()));}catch{showError('Export the project to open it in the full editor.');return false;}};
+const scheduleCardsRefresh=()=>{
+ if(!cardsDirty||cardsRenderedRevision===engine.revision)return;
+ if(cardsRefreshTimer!==undefined)clearTimeout(cardsRefreshTimer);
+ cardsRefreshTimer=window.setTimeout(()=>{cardsRefreshTimer=undefined;if(cardsDirty)void renderCards();},250);
+};
+const SAVE_DEBOUNCE_MS=600;
+let saveDebounceTimer:number|undefined,pendingSave=false;
+const flushSave=()=>{
+ if(saveDebounceTimer!==undefined){clearTimeout(saveDebounceTimer);saveDebounceTimer=undefined;}
+ if(!pendingSave)return;
+ pendingSave=false;
+ try{const snapshot=engine.getSnapshot();localStorage.setItem(key,JSON.stringify(snapshot));void saveHome(snapshot).catch(()=>{});$('#save-status').textContent='Saved locally';}catch{$('#save-status').textContent='Storage full · Export to save';}
+};
+const scheduleSave=()=>{
+ pendingSave=true;$('#save-status').textContent='Saving…';
+ if(saveDebounceTimer!==undefined)clearTimeout(saveDebounceTimer);
+ saveDebounceTimer=window.setTimeout(flushSave,SAVE_DEBOUNCE_MS);
+};
+engine.subscribe(()=>{
+ scheduleSave();
+ updateProperties();
+ renderSerial++;
+ cardsDirty=cardsRenderedRevision!==engine.revision;
+ if(cardsDirty){$('#render-status').textContent='Views paused while editing';if(lowerVisible)scheduleCardsRefresh();}
+});
+$('#render-status').onclick=()=>{if(cardsDirty)void renderCards();};
+if('IntersectionObserver' in window){
+ const observer=new IntersectionObserver(entries=>{
+  lowerVisible=entries.some(e=>e.isIntersecting);
+  if(lowerVisible&&cardsDirty)scheduleCardsRefresh();
+ },{threshold:0.5});
+ document.querySelectorAll('.comparison,.delivery').forEach(el=>observer.observe(el));
+}
+$('.advanced-link').onclick=()=>{flushSave();try{localStorage.setItem(key,JSON.stringify(engine.getSnapshot()));}catch{showError('Export the project to open it in the full editor.');return false;}};
 $('#undo').onclick=()=>engine.undo();
 document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button=>button.onclick=()=>{if(!button.matches('button'))return;$('.model-workspace').dataset.view=button.dataset.view;document.querySelectorAll('button[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));window.dispatchEvent(new Event('resize'));});
 document.querySelectorAll<HTMLButtonElement>('[data-floor]').forEach(button=>button.onclick=()=>{model.setFloor(button.dataset.floor||null);plan.setFloor(button.dataset.floor||engine.getSnapshot().building.floors[0].id);architecturePlan.setFloor(button.dataset.floor||engine.getSnapshot().building.floors[0].id);model.setViewPreset('cutaway');plan.setViewPreset('top');document.querySelectorAll('[data-floor]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));});
@@ -125,10 +174,12 @@ document.querySelectorAll<HTMLButtonElement>('[data-finish]').forEach(button=>bu
 $('#sunlight').oninput=()=>{const sun={mode:'manual' as const,azimuth:225,elevation:Number($<HTMLInputElement>('#sunlight').value),intensity:3.1,warmth:.25};model.previewSun(sun);plan.previewSun(sun);};
 $('#sunlight').onchange=()=>engine.applyOperations({operations:[{type:'update_sun',sun:{mode:'manual',azimuth:225,elevation:Number($<HTMLInputElement>('#sunlight').value),intensity:3.1,warmth:.25}}]});
 function download(href:string,name:string){const a=document.createElement('a');a.href=href;a.download=name;a.click();}
-document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.onclick=async()=>{try{const p=engine.getSnapshot();switch(button.dataset.action){case 'project':{const url=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)],{type:'application/json'}));download(url,'courtyard-home.mopple');setTimeout(()=>URL.revokeObjectURL(url),1000);break;}case 'plan':for(const floor of p.building.floors)download(planCanvas(p,floor.id).toDataURL('image/png'),`${floor.name}.png`);break;case 'room':download(model.captureRoomView(selectedRoom().id,1920,1200),'room-view.png');break;case 'share':$<HTMLDialogElement>('#share-dialog').showModal();$<HTMLInputElement>('#share-address').value=await shareHome(p);break;}}catch(error){showError(error);}});
+document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.onclick=async()=>{try{const p=engine.getSnapshot();switch(button.dataset.action){case 'project':{const url=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)],{type:'application/json'}));download(url,'courtyard-home.mopple');setTimeout(()=>URL.revokeObjectURL(url),1000);break;}case 'plan':for(const floor of p.building.floors)download(planCanvas(p,floor.id).toDataURL('image/png'),`${floor.name}.png`);break;case 'room':download(captureCached(engine.revision,`room-export:${selectedRoom().id}`,()=>model.captureRoomView(selectedRoom().id,1920,1200)),'room-view.png');break;case 'share':$<HTMLDialogElement>('#share-dialog').showModal();$<HTMLInputElement>('#share-address').value=await shareHome(p);break;}}catch(error){showError(error);}});
 $('#close-share').onclick=()=>$<HTMLDialogElement>('#share-dialog').close();$('#copy-link').onclick=async()=>{try{await navigator.clipboard.writeText($<HTMLInputElement>('#share-address').value);$('#share-status').textContent='Link copied.';}catch{$('#share-status').textContent='Select the address and copy it manually.';}};
 matchMedia('(max-width:600px)').addEventListener('change',event=>{if(event.matches&&$('.model-workspace').dataset.view==='split'){$('.model-workspace').dataset.view='model';document.querySelectorAll('button[data-view]').forEach(b=>b.setAttribute('aria-pressed',String((b as HTMLElement).dataset.view==='model')));}});
-window.addEventListener('pagehide',()=>{renderSerial++;model.destroy();plan.destroy();architecturePlan.destroy();selectionEditor.destroy();measurements.destroy();},{once:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSave();});
+window.addEventListener('beforeunload',flushSave);
+window.addEventListener('pagehide',()=>{flushSave();if(cardsRefreshTimer!==undefined)clearTimeout(cardsRefreshTimer);renderSerial++;model.destroy();plan.destroy();architecturePlan.destroy();selectionEditor.destroy();measurements.destroy();},{once:true});
 void renderCards();
 
 $('#target-picker').onchange=()=>{const [type,id]=$<HTMLSelectElement>('#target-picker').value.split(':');select({type:type as SelectedEntity['type'],id});};
