@@ -1,5 +1,5 @@
 import {initLanguage} from '../i18n/index.ts';
-import '@fontsource-variable/inter';
+import '../claude-tokens.css';
 import '../editor/editor.css';
 import './surfaces.css';
 import {loadShared} from './projects.ts';

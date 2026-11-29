@@ -1,6 +1,6 @@
 import {createMeasurementPanel} from './measurement-panel.ts';
 import {initLanguage,normalizeLocalPrompt,t} from '../i18n/index.ts';
-import '@fontsource-variable/inter';
+import '../claude-tokens.css';
 import './residence.css';
 import './courtyard-theme.css';
 import {createArchitecturalPlan} from './architectural-plan.ts';

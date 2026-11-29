@@ -9,7 +9,7 @@ import { materialsCsv, materialsSchedule } from '../project/materials.ts';
 import { initStudioBranding } from '../alpha/studio-ui.ts';
 import { saveHome, saveLocation } from '../alpha/projects.ts';
 import { errorMessage, labelControls, reportEditorError } from './ui.ts';
-import '@fontsource-variable/inter';
+import '../claude-tokens.css';
 import './editor.css';
 import './studio.css';
 import example from '../../examples/modern-house.mopple?raw';
