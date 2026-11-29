@@ -23,6 +23,7 @@ import { aiStateMessage, aiThinkingLabel, aiCancelLabel, aiNoticeText } from './
 import { Canvas2D, type SelectedEntity } from './canvas2d.ts';
 import { createArchitectureControls } from './architecture.ts';
 import { Canvas3D } from './canvas3d.ts';
+import { bindQualitySelect } from './quality.ts';
 import { LayersPanel } from './layers.ts';
 import { PropertyPanel } from './properties.ts';
 import { createGenerationPlan } from '../project/generation.ts';
@@ -98,6 +99,7 @@ export function initEditor() {
   catch { pane3D.textContent = '3D is unavailable in this browser. You can continue editing in 2D.'; showStatus('WebGL is unavailable; 2D editing is still available.', 'error'); }
 
   canvas3d?.setViewPreset('cutaway');
+  cleanups.push(bindQualitySelect(document.getElementById('quality-mode') as HTMLSelectElement | null));
   const studio = createStudio(engine, () => canvas3d, showStatus);
   const selectionEditor=createSelectionEditor(document.querySelector<HTMLElement>('.viewport-container')!,engine,preview=>studio.review(preview));
   cleanups.push(()=>selectionEditor.destroy());

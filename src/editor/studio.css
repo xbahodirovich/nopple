@@ -133,7 +133,7 @@ input,textarea { caret-color:var(--mint); }
   .workspace-tools .btn { font-size:11px; padding:8px 10px; min-height:44px; white-space:nowrap; }
   .workspace-tools #btn-new-home,.workspace-tools #btn-history { display:none; }
   .workspace-tools #btn-delivery { margin-left:0; order:0; }
-  .workspace-tools #floor-picker { max-width:160px; min-width:124px; flex:0 0 auto; }
+  .workspace-tools #floor-picker, .workspace-tools #quality-mode { max-width:160px; min-width:124px; flex:0 0 auto; }
   .workspace-tools .panel-toggle { font-size:11px; }
   .studio-dialog { width:calc(100vw - 20px); max-height:calc(100dvh - 20px); padding:20px 16px; border-radius:12px; }
   .studio-dialog-header { gap:12px; }
@@ -204,8 +204,8 @@ input,textarea { caret-color:var(--mint); }
 @media(max-width:1024px) {
   .nav-actions .icon-button { width:44px; height:44px; }
   .workspace-tools .btn, .studio-brief-heading .btn, #studio-composer .ai-chip, #studio-composer .ai-engine-badge, #studio-composer .ai-input-row .btn, .studio-dialog .btn, .brief-starters .btn, .architecture-toolbar .dimension-toggle, .studio-sidebar .layer-item { min-height:44px; }
-  .panel-properties .input-text, .panel-properties .input-select, .workspace-tools #floor-picker, #studio-composer .ai-prompt-input, .architecture-toolbar .scene-control select, .selection-input textarea, .studio-fields input[type='text'], .studio-fields input:not([type]) { font-size:16px; min-height:44px; }
-  .architecture-toolbar .scene-control select, .workspace-tools #floor-picker { height:44px; appearance:none; }
+  .panel-properties .input-text, .panel-properties .input-select, .workspace-tools #floor-picker, .workspace-tools #quality-mode, #studio-composer .ai-prompt-input, .architecture-toolbar .scene-control select, .selection-input textarea, .studio-fields input[type='text'], .studio-fields input:not([type]) { font-size:16px; min-height:44px; }
+  .architecture-toolbar .scene-control select, .workspace-tools #floor-picker, .workspace-tools #quality-mode { height:44px; appearance:none; }
   .studio-dialog { padding-bottom:max(20px, env(safe-area-inset-bottom)); }
   #studio-composer { padding-inline:max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); padding-bottom:max(12px, env(safe-area-inset-bottom)); }
 }

@@ -17,6 +17,16 @@ import { ArchitecturalSkyDome } from './sky.ts';
 import { DEFAULT_SUN, manualSolarPosition, Heliodon3D, calculateSolarPosition, type SolarPosition } from './solar.ts';
 import type { MoppleSun } from '../project/schema.ts';
 import { DEFAULT_GEO } from './site.ts';
+import {
+  FrameTimeProbe,
+  getQualityProfile,
+  markAutoSlowDevice,
+  readQualityPreference,
+  resolveQualityTier,
+  subscribeQuality,
+  type QualityProfile,
+  type QualityTier,
+} from './quality.ts';
 
 const FORCE_FULL_REBUILD = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('fullrebuild') === '1';
 
@@ -38,6 +48,7 @@ export class Canvas3D {
 
   private renderer: THREE.WebGLRenderer;
   private composer: EffectComposer;
+  private exportComposer: EffectComposer | null = null;
   private occlusion: SSAOPass;
   private environment: THREE.Texture;
   private scene: THREE.Scene;
@@ -88,17 +99,47 @@ export class Canvas3D {
   private dragOffset = new THREE.Vector3();
 
   private animationFrameId: number | null = null;
+  private probeRafId: number | null = null;
   private resizeObserver: ResizeObserver;
   private unsubscribe: () => void;
+  private unsubscribeQuality: () => void;
   private disposed = false;
+  private isCapturing = false;
   private visible = true;
   private visibilityObserver: IntersectionObserver;
   private events = new AbortController();
   private onError: (error: unknown) => void;
+  private qualityTier: QualityTier;
+  private qualityProbe = new FrameTimeProbe();
+  private currentSamples = 4;
 
-  screenshot(): Promise<Blob> {
-    this.composer.render();
-    return new Promise((resolve,reject)=>this.renderer.domElement.toBlob(b=>b?resolve(b):reject(new Error('3D screenshot failed'))));
+  async screenshot(): Promise<Blob> {
+    this.isCapturing = true;
+    if (this.animationFrameId !== null) {
+      cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+    }
+    try {
+      const fullProfile = getQualityProfile('high', this.isCourtyard());
+      const dpr = Math.min(window.devicePixelRatio || 1, fullProfile.maxPixelRatio);
+      const currentSize = this.renderer.getSize(new THREE.Vector2());
+      const width = this.container.clientWidth || currentSize.x;
+      const height = this.container.clientHeight || currentSize.y;
+      const composer = this.qualityTier === 'high' ? this.composer : this.getExportComposer();
+      this.applyShadowResolution(fullProfile.shadowMapSize);
+      this.renderer.setPixelRatio(dpr);
+      this.renderer.setSize(width, height, false);
+      composer.setPixelRatio(dpr);
+      composer.setSize(width, height);
+      composer.render();
+      return await new Promise<Blob>((resolve, reject) =>
+        this.renderer.domElement.toBlob(b => (b ? resolve(b) : reject(new Error('3D screenshot failed')))),
+      );
+    } finally {
+      this.isCapturing = false;
+      this.restoreLiveViewport();
+      this.invalidate();
+    }
   }
 
   /** Binary glTF of the home: building and furniture groups only — no sky, sun rig or selection helpers. */
@@ -122,9 +163,13 @@ export class Canvas3D {
     this.onSelect = options.onSelect;
     this.onError = options.onError ?? console.error;
 
+    this.qualityTier = resolveQualityTier();
+    const initialQuality = getQualityProfile(this.qualityTier, this.isCourtyard());
+    this.currentSamples = initialQuality.msaaSamples;
+
     // Renderer
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer = new THREE.WebGLRenderer({ antialias: initialQuality.tier === 'high', alpha: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, initialQuality.maxPixelRatio));
     this.renderer.setClearColor(this.project.project.id==='courtyard_residence'?0x010202:0x0a0d0c, 1);
     this.renderer.localClippingEnabled=true;
     this.renderer.shadowMap.enabled = true;
@@ -133,6 +178,7 @@ export class Canvas3D {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = .95;
     this.renderer.domElement.className = 'mopple-canvas-3d';
+    this.renderer.domElement.dataset.quality = this.qualityTier;
     this.container.appendChild(this.renderer.domElement);
 
     // Scene & Camera
@@ -145,13 +191,9 @@ export class Canvas3D {
     environmentRoom.dispose(); pmrem.dispose();
     this.scene.add(new THREE.HemisphereLight('#e6edf0', '#b69c7c', .25));
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
-    const presentationTarget=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});
-    presentationTarget.samples=4;
-    this.composer = new EffectComposer(this.renderer,presentationTarget);
-    this.occlusion = new SSAOPass(this.scene, this.camera, 1, 1, 16);
-    this.occlusion.kernelRadius = this.project.project.id==='courtyard_residence'?.65:.16; this.occlusion.minDistance = .001; this.occlusion.maxDistance = .08;
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.composer.addPass(this.occlusion); this.composer.addPass(new OutputPass());
+    const liveChain = this.createComposerChain(initialQuality.msaaSamples, initialQuality.ssaoEnabled);
+    this.composer = liveChain.composer;
+    this.occlusion = liveChain.occlusion;
     this.updateCameraPosition();
 
     // Architectural Sky Dome & Heliodon Visualizer
@@ -198,6 +240,11 @@ export class Canvas3D {
 
     this.visibilityObserver = new IntersectionObserver(entries => { this.visible = entries[0].isIntersecting; if (this.visible) this.invalidate(); });
     this.visibilityObserver.observe(container);
+    this.unsubscribeQuality = subscribeQuality(preference => {
+      if (preference === 'auto') this.qualityProbe.reset();
+      this.applyQualityTier(resolveQualityTier(preference));
+      this.invalidate();
+    });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.invalidate(); }, { signal: this.events.signal });
     this.renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); this.onError(new Error('3D context lost. Reload to restore 3D; 2D editing remains available.')); this.destroy(); }, { signal: this.events.signal });
     this.invalidate();
@@ -213,10 +260,17 @@ export class Canvas3D {
     this.visibilityObserver?.disconnect();
     disposeTree(this.scene);
     if (this.animationFrameId !== null) cancelAnimationFrame(this.animationFrameId);
+    if (this.probeRafId !== null) cancelAnimationFrame(this.probeRafId);
     this.unsubscribe();
+    this.unsubscribeQuality();
     this.resizeObserver.disconnect();
     this.environment.dispose();
     this.composer.passes.forEach(pass=>pass.dispose()); this.composer.dispose();
+    if (this.exportComposer) {
+      this.exportComposer.passes.forEach(pass => pass.dispose());
+      this.exportComposer.dispose();
+      this.exportComposer = null;
+    }
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.dimensions.element.remove();
@@ -341,8 +395,8 @@ export class Canvas3D {
 
   private captureView(position: () => void, width: number, height: number): string {
     const previous = { position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), target: this.cameraTarget.clone(), spherical: this.cameraSpherical.clone(), distance: this.cameraDistance, aspect: this.camera.aspect, fov: this.camera.fov, roof: this.roofVisible, floor: this.activeFloor, selection: this.selectionHelper.visible, heliodon: this.heliodon.group.visible };
-    const rendererSize = this.renderer.getSize(new THREE.Vector2());
-    const pixelRatio = this.renderer.getPixelRatio();
+    const wasCapturing = this.isCapturing;
+    this.isCapturing = true;
     try {
       this.activeFloor = null; this.setRoofVisible(true);
       this.selectionHelper.visible = false; this.heliodon.group.visible = false;
@@ -350,18 +404,22 @@ export class Canvas3D {
       position(); this.camera.updateProjectionMatrix();
       // Reuse the viewport context: sharing shadow maps across temporary renderers
       // corrupts the next viewport frame and exhausts browser WebGL contexts.
+      // Exports and captures always use the full-quality composer regardless of live quality mode.
+      const fullProfile = getQualityProfile('high', this.isCourtyard());
+      const composer = this.getExportComposer();
+      this.applyShadowResolution(fullProfile.shadowMapSize);
       this.renderer.setPixelRatio(1); this.renderer.setSize(width, height, false);
-      this.composer.setPixelRatio(1); this.composer.setSize(width, height); this.composer.render();
+      composer.setPixelRatio(1); composer.setSize(width, height); composer.render();
       return this.renderer.domElement.toDataURL('image/png');
     } finally {
-      this.renderer.setPixelRatio(pixelRatio); this.renderer.setSize(rendererSize.x, rendererSize.y, false);
+      this.isCapturing = wasCapturing;
       this.camera.position.copy(previous.position); this.camera.quaternion.copy(previous.quaternion);
       this.cameraTarget.copy(previous.target); this.cameraSpherical.copy(previous.spherical);
       this.cameraDistance = previous.distance; this.camera.aspect = previous.aspect; this.camera.fov = previous.fov;
       this.activeFloor = previous.floor; this.setRoofVisible(previous.roof);
       this.selectionHelper.visible = previous.selection; this.heliodon.group.visible = previous.heliodon;
       this.camera.updateProjectionMatrix();
-      this.composer.setPixelRatio(pixelRatio); this.composer.setSize(rendererSize.x, rendererSize.y);
+      if (!wasCapturing) this.restoreLiveViewport();
       this.invalidate();
     }
   }
@@ -593,6 +651,91 @@ export class Canvas3D {
     }
   }
 
+  private createComposerChain(samples: number, ssaoEnabled: boolean): { composer: EffectComposer; occlusion: SSAOPass } {
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    target.samples = samples;
+    const composer = new EffectComposer(this.renderer, target);
+    const occlusion = new SSAOPass(this.scene, this.camera, 1, 1, 16);
+    occlusion.enabled = ssaoEnabled;
+    occlusion.kernelRadius = this.isCourtyard() ? .65 : .16;
+    occlusion.minDistance = .001;
+    occlusion.maxDistance = .08;
+    composer.addPass(new RenderPass(this.scene, this.camera));
+    composer.addPass(occlusion);
+    composer.addPass(new OutputPass());
+    return { composer, occlusion };
+  }
+
+  private getExportComposer(): EffectComposer {
+    if (!this.exportComposer) {
+      this.exportComposer = this.createComposerChain(4, true).composer;
+    }
+    return this.exportComposer;
+  }
+
+  private restoreLiveViewport(): void {
+    const profile = getQualityProfile(this.qualityTier, this.isCourtyard());
+    const dpr = Math.min(window.devicePixelRatio || 1, profile.maxPixelRatio);
+    const currentSize = this.renderer.getSize(new THREE.Vector2());
+    const width = this.container.clientWidth || currentSize.x;
+    const height = this.container.clientHeight || currentSize.y;
+    this.renderer.setPixelRatio(dpr);
+    if (width > 0 && height > 0) this.renderer.setSize(width, height, false);
+    this.applyShadowResolution(profile.shadowMapSize);
+  }
+
+  private isCourtyard(): boolean {
+    return this.project.project.id === 'courtyard_residence';
+  }
+
+  public getQualityTier(): QualityTier {
+    return this.qualityTier;
+  }
+
+  private applyQualityTier(tier: QualityTier): void {
+    this.qualityTier = tier;
+    this.renderer.domElement.dataset.quality = tier;
+    this.applyProfile(getQualityProfile(tier, this.isCourtyard()));
+  }
+
+  private applyProfile(profile: QualityProfile, explicitSize?: { width: number; height: number }): void {
+    this.occlusion.enabled = profile.ssaoEnabled;
+    const dpr = explicitSize ? 1 : Math.min(window.devicePixelRatio || 1, profile.maxPixelRatio);
+    const currentSize = this.renderer.getSize(new THREE.Vector2());
+    const width = explicitSize ? explicitSize.width : (this.container.clientWidth || currentSize.x);
+    const height = explicitSize ? explicitSize.height : (this.container.clientHeight || currentSize.y);
+
+    if (this.currentSamples !== profile.msaaSamples) {
+      this.currentSamples = profile.msaaSamples;
+      const target = new THREE.WebGLRenderTarget(
+        Math.max(1, Math.round(width * dpr)),
+        Math.max(1, Math.round(height * dpr)),
+        { type: THREE.HalfFloatType },
+      );
+      target.samples = profile.msaaSamples;
+      this.composer.reset(target);
+    }
+
+    this.renderer.setPixelRatio(dpr);
+    this.composer.setPixelRatio(dpr);
+    if (width > 0 && height > 0) {
+      this.renderer.setSize(width, height, false);
+      this.composer.setSize(width, height);
+    }
+
+    this.applyShadowResolution(profile.shadowMapSize);
+  }
+
+  private applyShadowResolution(shadowMapSize: number): void {
+    if (!this.activeSunLight) return;
+    const sun = this.activeSunLight;
+    if (sun.shadow.mapSize.x !== shadowMapSize || sun.shadow.mapSize.y !== shadowMapSize) {
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      sun.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+    }
+  }
+
   private bindActiveLights() {
     this.activeSunLight = (this.lightingGroup.getObjectByName('light_sun') as THREE.DirectionalLight) ||
       (this.lightingGroup.children.find(c => c instanceof THREE.DirectionalLight) as THREE.DirectionalLight) || null;
@@ -602,6 +745,8 @@ export class Canvas3D {
       if (node instanceof THREE.AmbientLight) this.activeAmbientLight = node;
     });
     if (!this.activeSunLight) { this.activeSunLight = new THREE.DirectionalLight(); this.lightingGroup.add(this.activeSunLight); }
+    const activeTier = this.isCapturing ? 'high' : this.qualityTier;
+    this.applyShadowResolution(getQualityProfile(activeTier, this.isCourtyard()).shadowMapSize);
   }
 
   private rebuildScene() {
@@ -753,12 +898,33 @@ export class Canvas3D {
   }
 
   private invalidate = () => {
-    if (this.disposed || this.animationFrameId !== null) return;
+    if (this.disposed || this.isCapturing || this.animationFrameId !== null) return;
     this.animationFrameId = requestAnimationFrame(() => {
       this.animationFrameId = null;
-      if (!this.disposed && this.visible && !document.hidden && this.container.clientWidth && this.container.clientHeight) {
+      if (!this.disposed && !this.isCapturing && this.visible && !document.hidden && this.container.clientWidth && this.container.clientHeight) {
+        const shouldProbe =
+          readQualityPreference() === 'auto' &&
+          this.qualityTier === 'high' &&
+          !this.qualityProbe.isFinished;
+        const t0 = shouldProbe ? performance.now() : 0;
         this.composer.render();
         this.dimensions.render(this.camera, this.container.clientWidth, this.container.clientHeight);
+        if (shouldProbe) {
+          if (this.probeRafId !== null) cancelAnimationFrame(this.probeRafId);
+          this.probeRafId = requestAnimationFrame(() => {
+            this.probeRafId = null;
+            if (this.disposed || this.isCapturing) return;
+            const frameMs = performance.now() - t0;
+            const result = this.qualityProbe.record(frameMs);
+            if (result === 'low') {
+              markAutoSlowDevice();
+              this.applyQualityTier('low');
+              this.invalidate();
+            } else if (this.qualityProbe.needsConfirmationRender) {
+              this.invalidate();
+            }
+          });
+        }
       }
     });
   };

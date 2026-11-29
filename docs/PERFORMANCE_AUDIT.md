@@ -119,3 +119,44 @@ Every `MoppleOperation['type']` in `src/project/operations.ts` classifies into f
 1. **`importProject` (`applyDesignPreview` / `[data-finish]`):** Diffs previous vs. next snapshots structurally before choosing the fast path — any change to floors, doors, windows, wall geometry (`start`/`end`/`thickness`/`height`), room geometry (`boundary`/`height`), or `stairs` objects falls back to `rebuildScene()`, while non-stairs furniture adds/removes/transforms and material/sun/lighting edits sync incrementally.
 2. **`undo`, `redo`, `loadProject`, and unknown sources:** Always run `rebuildScene()` for deterministic state restoration.
 3. **Dev verification flag (`?fullrebuild=1`):** When `import.meta.env.DEV` is true and `?fullrebuild=1` is present, `Canvas3D` forces `rebuildScene()` on every commit so tests can compare incremental vs. full-rebuild pixels directly.
+
+## A2 Step 1: Breakdown of remaining ~1.4 s in-place edit time (4× CPU, dpr 2)
+
+Measured on branch `perf-a2` (at A1 baseline `ea58a50`) in headless Chromium (`1440×1000`, `deviceScaleFactor: 2`, CDP `Emulation.setCPUThrottlingRate: 4`) via V8 CPU sampling (`Profiler`) + CDP `Tracing` (`devtools.timeline`, `blink.user_timing`).
+
+On `/editor` (`courtyard_residence`), an in-place edit triggers `1,429–1,726 ms` wall time (`1,396–1,557 ms` main-thread long task) and `2.7 FPS` (`83` rAFs in `30.8 s`, `96,411` `drawElements` + `18,438` `drawArrays` calls) while orbiting.
+
+### Where the time goes (`/editor`)
+
+| Component | `#sunlight` change (`1,429.2 ms` trace / `1,489 ms` prof) | Floor finish apply (`1,726 ms` prof) | Furniture move apply (`1,588.8 ms` trace / `1,614 ms` prof) | Notes |
+|---|---|---|---|---|
+| **JavaScript — event dispatch & scene sync** | `41.7 ms` (`applyOperations` `39.4 ms`, `syncIncremental` `15.2 ms`, `syncDesignSceneGroups` `14.7 ms`, `measurement-panel.render` `7.5 ms`) | `59.5 ms` (`importProject` `47.7 ms`, `syncIncremental` `19.4 ms`, `syncDesignSceneGroups` `17.4 ms`, `measurement-panel.render` `7.9 ms`) | `55.2 ms` (`importProject` `42.9 ms`, `syncIncremental` `16.8 ms`, `syncDesignSceneGroups` `11.5 ms`, `measurement-panel.render` `5.8 ms`) | Includes `updateProperties` + `MutationObserver` (`translate` `2.2–4.1 ms`). |
+| **2D plan redraw (`createArchitecturalPlan`)** | `0 ms` (skipped) | `0 ms` (skipped) | `4.6 ms` (`draw@architectural-plan.ts`) | Architectural SVG plan skips redraw on non-geometric edits; `#furnished-plan` `Canvas3D` is hidden so its `rAF` skips rendering. |
+| **JavaScript — `rAF` WebGL submit (`composer.render`)** | `50.5 ms` (`RenderPass` `32.0 ms` incl. `WebGLShadowMap.render` `21.9 ms`; `SSAOPass` `19.6 ms`; `OutputPass` `<1 ms`) | `52.6 ms` (`RenderPass` `29.6 ms` incl. `WebGLShadowMap.render` `19.6 ms`; `SSAOPass` `23.0 ms`) | `47.6 ms` (`RenderPass` `28.8 ms` incl. `WebGLShadowMap.render` `18.5 ms`; `SSAOPass` `20.9 ms`) | Main-thread Three.js traversal, uniform uploads and GL command encoding across `~20k` meshes. |
+| **Layout & Paint** | `~11.4 ms` (`UpdateLayoutTree` `3.3 ms`, `Layout` `4.4 ms`, `Paint` `3.7 ms`) | — | `~9.5 ms` (`UpdateLayoutTree` `6.5 ms`, `Layout` `1.6 ms`, `Paint` `1.4 ms`) | Minor DOM update cost. |
+| **Render passes GPU rasterization (`Commit` / `GPUTask`)** | **`1,298.3 ms`** (`GPUTask` `1,292.6 ms`) | **~`1,557 ms`** (`(program)` `1,683.3 ms` incl. frame wait) | **`1,370.2 ms`** (`GPUTask` `1,366.3 ms`) | Main-thread `Commit` blocks waiting on the GPU thread (`2048×2048` PCF shadow map + `HalfFloat` **4× MSAA** main pass at `dpr 2` + `SSAOPass` 16-sample depth/normal/blur passes + `OutputPass`). |
+
+On `/advanced` (split-pane courtyard home, `sun-elevation` edit = `377 ms` wall), `Canvas2D.render()` (`drawGrid` `6.8 ms`) takes **`8.2 ms`**, `applyOperations` **`31.1 ms`**, and `EffectComposer.render()` CPU **`18.7 ms`** (`RenderPass` `12.9 ms`, `WebGLShadowMap.render` `6.5 ms`, `SSAOPass` `5.8 ms`).
+
+**Conclusion:** Over **90%** of the remaining `~1.4 s` edit freeze (`1,298 ms` of `1,429 ms`) and the `2.7 FPS` orbit bottleneck is GPU/rasterization cost per frame (`SSAOPass` 16-sample extra scene depth/normal pass + `2048×2048` shadow map + `HalfFloat` `4× MSAA` at `dpr 2`), not JS scene-sync (`~15 ms`) or 2D plan redraw (`0–8.2 ms`). That directly motivates A2: adaptive quality (disabling/lowering SSAO, shadow resolution, and anti-aliasing/pixel ratio on weak devices) while keeping exports at full quality.
+
+## A2 Step 2: Adaptive quality & before/after results (4× CPU, dpr 2)
+
+Implemented in `src/editor/quality.ts`, `src/editor/canvas3d.ts`, `src/editor/residence.ts`, `src/editor/main.ts`, `advanced.html`, and `src/i18n/index.ts`:
+- **Adaptive detection (`Auto`)**: starts in `Low` immediately when `navigator.hardwareConcurrency <= 4` or `navigator.deviceMemory <= 4` (where available), and otherwise runs a short frame-time probe (`FrameTimeProbe`: 2 consecutive frames > `55 ms` across up to 6 rendered frames) to step down to `Low`.
+- **Manual Quality setting**: `Auto` / `High` / `Low` `<select id="quality-mode">` persisted in `localStorage` (`nopple_quality_mode`) and translated in EN / RU / UZ (`Quality`/`Auto`/`High`/`Low`, `Качество`/`Авто`/`Высокое`/`Низкое`, `Sifat`/`Avto`/`Yuqori`/`Past`).
+- **Profile differences**: `High` runs `SSAOPass` (16 samples), `2048×2048` (`1024×1024` standard) PCF shadows, `4×` MSAA `HalfFloat` target, and `dpr <= 2`; `Low` disables `SSAOPass`, sets shadow map size to `512×512`, sets MSAA `samples = 0`, and caps `dpr <= 1`.
+- **Full-quality exports**: `Canvas3D.screenshot()` and `Canvas3D.captureView()` use a lazy full-quality `exportComposer` (`SSAOPass` on, `samples = 4`, `2048`/`1024` shadows, full export resolution) and restore the live viewport without altering `this.composer`.
+
+### Orbit & edit benchmark (`/editor`, Chromium, 4× CPU, dpr 2)
+
+| Scenario | Before A2 (`ea58a50`) | A2 `High` | A2 `Low` | A2 `Auto` (probe → `low`) |
+|---|---|---|---|---|
+| **Orbit rate** | `2.7 FPS` (`30,843 ms`, `96,411` draws) | `2.8 FPS` (`30,652 ms`, `96,411` draws) | **`6.7 FPS`** (`12,716 ms`, `48,300` draws) | **`6.6 FPS`** (`12,601 ms`, `48,300` draws) |
+| **`#sunlight` edit** | `1,489 ms` wall (`50 + 1,396 ms` long tasks) | `1,414 ms` wall (`1,340 ms` long task) | **`615 ms`** wall (`541 ms` long task) | **`599 ms`** wall (`535 ms` long task) |
+| **Furniture move apply** | `1,614 ms` wall (`69 + 1,461 ms` long tasks) | `1,573 ms` wall (`67 + 1,429 ms` long tasks) | **`684 ms`** wall (`66 + 559 ms` long tasks) | **`676 ms`** wall (`64 + 559 ms` long tasks) |
+
+### Visual comparison (`High` vs `Low`) & export parity
+
+- **Viewport screenshots (`dpr 2`)**: `/editor` canvas (`1124×1130`) `meanDiff = 3.941`, `diffPct = 16.34%`; `/advanced` canvas (`900×1676`) `meanDiff = 0.937`, `diffPct = 2.63%`. Visually, `Low` mode shows stair-step aliasing on diagonal wall tops, window frames, wood louvers, and thin rails (`dpr 1`, `samples = 0`), flatter/brighter room corners and furniture undersides (`SSAOPass` disabled), and softer/blockier shadow edges (`512×512` vs `2048×2048`/`1024×1024`). Geometry, colors, materials, and layout remain clear and legible.
+- **Exports (`scripts/check-quality.mjs`)**: `/editor` Plan PNG and `/advanced` Plan PNG + Plan PDF are byte-identical between `High` and `Low`; `/editor` `room-view.png` (`1920×1200`), ZIP `views/*.png` (`1280×720`) and `views/exterior.png` (`1920×1080`) have `meanDiff = 0, diffPct = 0%`; `/advanced` `mopple-3d.png` (`900×1676`) has `meanDiff = 0.029, diffPct = 0.361%`.

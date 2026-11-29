@@ -43,14 +43,21 @@ async function comparePngDataUrls(page, aBase64, bBase64) {
   }, [aBase64, bBase64]);
 }
 
-async function runEditorSequence(browser, base, query) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+const SMOKE = process.argv.includes('--smoke') || process.env.SMOKE === '1';
+
+async function runEditorSequence(browser, base, query, smoke) {
+  const page = await browser.newPage({ viewport: smoke ? { width: 1280, height: 760 } : { width: 1440, height: 1000 } });
   const errors = [];
   page.on('pageerror', err => errors.push(err.message));
 
   await page.goto(`${base}/editor${query}`, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => document.querySelectorAll('.loaded').length === 4, {}, { timeout: 120000 });
-  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  if (smoke) {
+    await page.waitForSelector('#model-view canvas');
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+  } else {
+    await page.waitForFunction(() => document.querySelectorAll('.loaded').length === 4, {}, { timeout: 120000 });
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  }
 
   const snapshots = new Map();
   const snapModel = async key => {
@@ -81,25 +88,27 @@ async function runEditorSequence(browser, base, query) {
   await page.locator('#review').waitFor({ state: 'hidden' });
   await snapModel('floor');
 
-  // 3. Safe op: wall color
-  await page.locator('#target-picker').selectOption('room:living');
-  await page.locator('#request').fill('paint the wall blue');
-  await page.locator('#edit-form button[type="submit"]').click();
-  await page.locator('#review[open]').waitFor();
-  await page.locator('#apply').click();
-  await page.locator('#review').waitFor({ state: 'hidden' });
-  await snapModel('wall');
+  if (!smoke) {
+    // 3. Safe op: wall color
+    await page.locator('#target-picker').selectOption('room:living');
+    await page.locator('#request').fill('paint the wall blue');
+    await page.locator('#edit-form button[type="submit"]').click();
+    await page.locator('#review[open]').waitFor();
+    await page.locator('#apply').click();
+    await page.locator('#review').waitFor({ state: 'hidden' });
+    await snapModel('wall');
 
-  // 4. Safe op: single furniture item color
-  await page.locator('#target-picker').selectOption('object:main_sofa');
-  await page.locator('#request').fill('make it green');
-  await page.locator('#edit-form button[type="submit"]').click();
-  await page.locator('#review[open]').waitFor();
-  await page.locator('#apply').click();
-  await page.locator('#review').waitFor({ state: 'hidden' });
-  await snapModel('sofa_color');
+    // 4. Safe op: single furniture item color
+    await page.locator('#target-picker').selectOption('object:main_sofa');
+    await page.locator('#request').fill('make it green');
+    await page.locator('#edit-form button[type="submit"]').click();
+    await page.locator('#review[open]').waitFor();
+    await page.locator('#apply').click();
+    await page.locator('#review').waitFor({ state: 'hidden' });
+    await snapModel('sofa_color');
+  }
 
-  // 4b. Safe furniture ops: move, rotate, scale, add, remove
+  // 4b. Safe furniture ops: move, (rotate, scale in full), add, (remove in full)
   await page.locator('#target-picker').selectOption('object:coffee_table');
   await page.locator('#request').fill('move it 0.4m right');
   await page.locator('#edit-form button[type="submit"]').click();
@@ -108,37 +117,39 @@ async function runEditorSequence(browser, base, query) {
   await page.locator('#review').waitFor({ state: 'hidden' });
   await snapModel('furniture_move');
 
-  await page.locator('#target-picker').selectOption('object:lounge_chair');
-  await page.locator('#request').fill('rotate 45 degrees');
-  await page.locator('#edit-form button[type="submit"]').click();
-  await page.locator('#review[open]').waitFor();
-  await page.locator('#apply').click();
-  await page.locator('#review').waitFor({ state: 'hidden' });
-  await snapModel('furniture_rotate');
+  if (!smoke) {
+    await page.locator('#target-picker').selectOption('object:lounge_chair');
+    await page.locator('#request').fill('rotate 45 degrees');
+    await page.locator('#edit-form button[type="submit"]').click();
+    await page.locator('#review[open]').waitFor();
+    await page.locator('#apply').click();
+    await page.locator('#review').waitFor({ state: 'hidden' });
+    await snapModel('furniture_rotate');
 
-  await page.locator('#target-picker').selectOption('object:main_sofa');
-  await page.locator('#request').fill('make it 20% larger');
-  await page.locator('#edit-form button[type="submit"]').click();
-  await page.locator('#review[open]').waitFor();
-  await page.locator('#apply').click();
-  await page.locator('#review').waitFor({ state: 'hidden' });
-  await snapModel('furniture_scale');
+    await page.locator('#target-picker').selectOption('object:main_sofa');
+    await page.locator('#request').fill('make it 20% larger');
+    await page.locator('#edit-form button[type="submit"]').click();
+    await page.locator('#review[open]').waitFor();
+    await page.locator('#apply').click();
+    await page.locator('#review').waitFor({ state: 'hidden' });
+    await snapModel('furniture_scale');
 
-  await page.locator('#target-picker').selectOption('room:living');
-  await page.locator('#request').fill('add a chair here');
-  await page.locator('#edit-form button[type="submit"]').click();
-  await page.locator('#review[open]').waitFor();
-  await page.locator('#apply').click();
-  await page.locator('#review').waitFor({ state: 'hidden' });
-  await snapModel('furniture_add');
+    await page.locator('#target-picker').selectOption('room:living');
+    await page.locator('#request').fill('add a chair here');
+    await page.locator('#edit-form button[type="submit"]').click();
+    await page.locator('#review[open]').waitFor();
+    await page.locator('#apply').click();
+    await page.locator('#review').waitFor({ state: 'hidden' });
+    await snapModel('furniture_add');
 
-  await page.locator('#target-picker').selectOption('object:dining_chair_0_a');
-  await page.locator('#request').fill('remove it');
-  await page.locator('#edit-form button[type="submit"]').click();
-  await page.locator('#review[open]').waitFor();
-  await page.locator('#apply').click();
-  await page.locator('#review').waitFor({ state: 'hidden' });
-  await snapModel('furniture_remove');
+    await page.locator('#target-picker').selectOption('object:dining_chair_0_a');
+    await page.locator('#request').fill('remove it');
+    await page.locator('#edit-form button[type="submit"]').click();
+    await page.locator('#review[open]').waitFor();
+    await page.locator('#apply').click();
+    await page.locator('#review').waitFor({ state: 'hidden' });
+    await snapModel('furniture_remove');
+  }
 
   // 5. Export plan PNG & room view reflecting safe edits
   const [planDl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action="plan"]').click()]);
@@ -147,13 +158,15 @@ async function runEditorSequence(browser, base, query) {
   const roomPng = await readFile(await roomDl.path());
   assert.equal(roomPng.equals(initialRoom), false, 'Room view export did not reflect safe edits');
 
-  // 6. Undo restores exact add step visual
+  // 6. Undo restores previous step visual
   await page.locator('#undo').click();
-  await snapModel('undo_to_add');
+  await snapModel('undo');
 
-  // 7. Safe op: finish preset button (updates rooms, walls, furniture & sun together)
-  await page.locator('[data-finish="light_stone"]').click();
-  await snapModel('finish_preset');
+  if (!smoke) {
+    // 7. Safe op: finish preset button (updates rooms, walls, furniture & sun together)
+    await page.locator('[data-finish="light_stone"]').click();
+    await snapModel('finish_preset');
+  }
 
   assert.deepEqual(errors, []);
   return { page, snapshots, planPng, roomPng };
@@ -166,10 +179,14 @@ try {
   const base = `http://127.0.0.1:${server.httpServer.address().port}`;
   browser = await chromium.launch({ headless: true });
 
-  const incremental = await runEditorSequence(browser, base, '');
-  const fullRebuild = await runEditorSequence(browser, base, '?fullrebuild=1');
+  const incremental = await runEditorSequence(browser, base, '', SMOKE);
+  const fullRebuild = await runEditorSequence(browser, base, '?fullrebuild=1', SMOKE);
 
-  for (const step of ['initial', 'sunlight', 'floor', 'wall', 'sofa_color', 'furniture_move', 'furniture_rotate', 'furniture_scale', 'furniture_add', 'furniture_remove', 'undo_to_add', 'finish_preset']) {
+  const steps = SMOKE
+    ? ['initial', 'sunlight', 'floor', 'furniture_move', 'undo']
+    : ['initial', 'sunlight', 'floor', 'wall', 'sofa_color', 'furniture_move', 'furniture_rotate', 'furniture_scale', 'furniture_add', 'furniture_remove', 'undo', 'finish_preset'];
+
+  for (const step of steps) {
     const diff = await comparePngDataUrls(incremental.page, incremental.snapshots.get(step), fullRebuild.snapshots.get(step));
     assert.equal(diff.sameSize, true, `Canvas size mismatch at ${step}`);
     console.log(`editor ${step}: meanDiff=${diff.meanDiff.toFixed(3)}, diffPct=${diff.diffPct.toFixed(3)}%`);
@@ -185,46 +202,48 @@ try {
   console.log(`editor roomExport: meanDiff=${roomExportDiff.meanDiff.toFixed(3)}, diffPct=${roomExportDiff.diffPct.toFixed(3)}%`);
   assert.ok(roomExportDiff.meanDiff <= 1.5 && roomExportDiff.diffPct <= 6.0, `Exported room view mismatch: ${JSON.stringify(roomExportDiff)}`);
 
-  // Also verify lighting preset (update_lighting), manual sun, undo and redo on /advanced
-  const runAdvancedUndoRedo = async query => {
-    const p = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-    await p.goto(`${base}/advanced${query}`, { waitUntil: 'networkidle' });
-    await p.locator('#btn-new-home').click();
-    await p.locator('[data-starter="courtyard"]').click();
-    await p.locator('#brief-next').click();
-    await p.locator('#brief-confirm').check();
-    await p.locator('#brief-next').click();
-    await p.locator('.brief-dialog').waitFor({ state: 'hidden' });
-    await p.waitForFunction(() => JSON.parse(localStorage.getItem('mopple_editor_project') ?? 'null')?.project.id);
-    await p.locator('#ai-prompt-input').fill('warm cozy lighting');
-    await p.locator('#btn-ai-submit').click();
-    await p.locator('#change-review[open]').waitFor();
-    await p.locator('#change-apply').click();
-    await p.locator('#change-review').waitFor({ state: 'hidden' });
-    await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-    const lighting = (await p.locator('#pane-3d canvas').screenshot()).toString('base64');
-    await p.locator('#sun-mode').evaluate(el => { el.value = 'manual'; el.dispatchEvent(new Event('change', { bubbles: true })); });
-    await p.locator('#sun-elevation').evaluate(el => { el.value = '15'; el.dispatchEvent(new Event('change', { bubbles: true })); });
-    await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-    const edited = (await p.locator('#pane-3d canvas').screenshot()).toString('base64');
-    await p.locator('#btn-undo').click();
-    await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-    const undone = (await p.locator('#pane-3d canvas').screenshot()).toString('base64');
-    await p.locator('#btn-redo').click();
-    await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-    const redone = (await p.locator('#pane-3d canvas').screenshot()).toString('base64');
-    return { p, lighting, edited, undone, redone };
-  };
+  if (!SMOKE) {
+    // Also verify lighting preset (update_lighting), manual sun, undo and redo on /advanced
+    const runAdvancedUndoRedo = async query => {
+      const p = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+      await p.goto(`${base}/advanced${query}`, { waitUntil: 'networkidle' });
+      await p.locator('#btn-new-home').click();
+      await p.locator('[data-starter="courtyard"]').click();
+      await p.locator('#brief-next').click();
+      await p.locator('#brief-confirm').check();
+      await p.locator('#brief-next').click();
+      await p.locator('.brief-dialog').waitFor({ state: 'hidden' });
+      await p.waitForFunction(() => JSON.parse(localStorage.getItem('mopple_editor_project') ?? 'null')?.project.id);
+      await p.locator('#ai-prompt-input').fill('warm cozy lighting');
+      await p.locator('#btn-ai-submit').click();
+      await p.locator('#change-review[open]').waitFor();
+      await p.locator('#change-apply').click();
+      await p.locator('#change-review').waitFor({ state: 'hidden' });
+      await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const lighting = (await p.locator('#pane-3d canvas').screenshot()).toString('base64');
+      await p.locator('#sun-mode').evaluate(el => { el.value = 'manual'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+      await p.locator('#sun-elevation').evaluate(el => { el.value = '15'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+      await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const edited = (await p.locator('#pane-3d canvas').screenshot()).toString('base64');
+      await p.locator('#btn-undo').click();
+      await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const undone = (await p.locator('#pane-3d canvas').screenshot()).toString('base64');
+      await p.locator('#btn-redo').click();
+      await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const redone = (await p.locator('#pane-3d canvas').screenshot()).toString('base64');
+      return { p, lighting, edited, undone, redone };
+    };
 
-  const advInc = await runAdvancedUndoRedo('');
-  const advFull = await runAdvancedUndoRedo('?fullrebuild=1');
-  for (const k of ['lighting', 'edited', 'undone', 'redone']) {
-    const diff = await comparePngDataUrls(advInc.p, advInc[k], advFull[k]);
-    console.log(`advanced ${k}: meanDiff=${diff.meanDiff.toFixed(3)}, diffPct=${diff.diffPct.toFixed(3)}%`);
-    assert.ok(diff.meanDiff <= 2.0 && diff.diffPct <= 2.0, `/advanced ${k} mismatch: ${JSON.stringify(diff)}`);
+    const advInc = await runAdvancedUndoRedo('');
+    const advFull = await runAdvancedUndoRedo('?fullrebuild=1');
+    for (const k of ['lighting', 'edited', 'undone', 'redone']) {
+      const diff = await comparePngDataUrls(advInc.p, advInc[k], advFull[k]);
+      console.log(`advanced ${k}: meanDiff=${diff.meanDiff.toFixed(3)}, diffPct=${diff.diffPct.toFixed(3)}%`);
+      assert.ok(diff.meanDiff <= 2.0 && diff.diffPct <= 2.0, `/advanced ${k} mismatch: ${JSON.stringify(diff)}`);
+    }
   }
 
-  console.log('Incremental sync check passed: pixel parity across sunlight, floor, wall, lighting, finish preset, exports, undo and redo.');
+  console.log(`Incremental sync ${SMOKE ? 'smoke ' : ''}check passed.`);
 } finally {
   await browser?.close();
   await server.close();
