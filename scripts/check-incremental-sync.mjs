@@ -99,6 +99,47 @@ async function runEditorSequence(browser, base, query) {
   await page.locator('#review').waitFor({ state: 'hidden' });
   await snapModel('sofa_color');
 
+  // 4b. Safe furniture ops: move, rotate, scale, add, remove
+  await page.locator('#target-picker').selectOption('object:coffee_table');
+  await page.locator('#request').fill('move it 0.4m right');
+  await page.locator('#edit-form button[type="submit"]').click();
+  await page.locator('#review[open]').waitFor();
+  await page.locator('#apply').click();
+  await page.locator('#review').waitFor({ state: 'hidden' });
+  await snapModel('furniture_move');
+
+  await page.locator('#target-picker').selectOption('object:lounge_chair');
+  await page.locator('#request').fill('rotate 45 degrees');
+  await page.locator('#edit-form button[type="submit"]').click();
+  await page.locator('#review[open]').waitFor();
+  await page.locator('#apply').click();
+  await page.locator('#review').waitFor({ state: 'hidden' });
+  await snapModel('furniture_rotate');
+
+  await page.locator('#target-picker').selectOption('object:main_sofa');
+  await page.locator('#request').fill('make it 20% larger');
+  await page.locator('#edit-form button[type="submit"]').click();
+  await page.locator('#review[open]').waitFor();
+  await page.locator('#apply').click();
+  await page.locator('#review').waitFor({ state: 'hidden' });
+  await snapModel('furniture_scale');
+
+  await page.locator('#target-picker').selectOption('room:living');
+  await page.locator('#request').fill('add a chair here');
+  await page.locator('#edit-form button[type="submit"]').click();
+  await page.locator('#review[open]').waitFor();
+  await page.locator('#apply').click();
+  await page.locator('#review').waitFor({ state: 'hidden' });
+  await snapModel('furniture_add');
+
+  await page.locator('#target-picker').selectOption('object:dining_chair_0_a');
+  await page.locator('#request').fill('remove it');
+  await page.locator('#edit-form button[type="submit"]').click();
+  await page.locator('#review[open]').waitFor();
+  await page.locator('#apply').click();
+  await page.locator('#review').waitFor({ state: 'hidden' });
+  await snapModel('furniture_remove');
+
   // 5. Export plan PNG & room view reflecting safe edits
   const [planDl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action="plan"]').click()]);
   const planPng = await readFile(await planDl.path());
@@ -106,9 +147,9 @@ async function runEditorSequence(browser, base, query) {
   const roomPng = await readFile(await roomDl.path());
   assert.equal(roomPng.equals(initialRoom), false, 'Room view export did not reflect safe edits');
 
-  // 6. Undo restores exact wall step visual
+  // 6. Undo restores exact add step visual
   await page.locator('#undo').click();
-  await snapModel('undo_to_wall');
+  await snapModel('undo_to_add');
 
   // 7. Safe op: finish preset button (updates rooms, walls, furniture & sun together)
   await page.locator('[data-finish="light_stone"]').click();
@@ -128,7 +169,7 @@ try {
   const incremental = await runEditorSequence(browser, base, '');
   const fullRebuild = await runEditorSequence(browser, base, '?fullrebuild=1');
 
-  for (const step of ['initial', 'sunlight', 'floor', 'wall', 'sofa_color', 'undo_to_wall', 'finish_preset']) {
+  for (const step of ['initial', 'sunlight', 'floor', 'wall', 'sofa_color', 'furniture_move', 'furniture_rotate', 'furniture_scale', 'furniture_add', 'furniture_remove', 'undo_to_add', 'finish_preset']) {
     const diff = await comparePngDataUrls(incremental.page, incremental.snapshots.get(step), fullRebuild.snapshots.get(step));
     assert.equal(diff.sameSize, true, `Canvas size mismatch at ${step}`);
     console.log(`editor ${step}: meanDiff=${diff.meanDiff.toFixed(3)}, diffPct=${diff.diffPct.toFixed(3)}%`);

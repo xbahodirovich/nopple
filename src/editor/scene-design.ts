@@ -11,7 +11,7 @@ import {
   getLawnTexture,
 } from './textures.ts';
 
-export function isOperationSafeForIncrementalSync(op: MoppleOperation): boolean {
+export function isOperationSafeForIncrementalSync(op: MoppleOperation, prevProject?: MoppleProject): boolean {
   switch (op.type) {
     case 'update_sun':
     case 'update_lighting':
@@ -25,6 +25,14 @@ export function isOperationSafeForIncrementalSync(op: MoppleOperation): boolean 
       return op.changes.height === undefined;
     case 'update_wall':
       return op.changes.thickness === undefined && op.changes.height === undefined;
+    case 'add_object':
+      return op.object.kind !== 'stairs';
+    case 'remove_object':
+    case 'move_object':
+    case 'scale_object': {
+      const target = prevProject?.interior.objects.find(o => o.id === op.targetId);
+      return Boolean(target && target.kind !== 'stairs');
+    }
     default:
       return false;
   }
@@ -39,8 +47,7 @@ export function hasOnlySafeNonGeometryChanges(prev: MoppleProject, next: MoppleP
     pb.rooms.length !== nb.rooms.length ||
     pb.walls.length !== nb.walls.length ||
     pb.doors.length !== nb.doors.length ||
-    pb.windows.length !== nb.windows.length ||
-    prev.interior.objects.length !== next.interior.objects.length
+    pb.windows.length !== nb.windows.length
   ) return false;
   if (
     JSON.stringify(pb.floors) !== JSON.stringify(nb.floors) ||
@@ -58,17 +65,195 @@ export function hasOnlySafeNonGeometryChanges(prev: MoppleProject, next: MoppleP
     const a = pb.rooms[i], b = nb.rooms[i];
     if (a.id !== b.id || a.floorId !== b.floorId || a.height !== b.height || JSON.stringify(a.boundary) !== JSON.stringify(b.boundary)) return false;
   }
-  for (let i = 0; i < prev.interior.objects.length; i++) {
-    const a = prev.interior.objects[i], b = next.interior.objects[i];
-    if (
-      a.id !== b.id || a.kind !== b.kind || a.assetId !== b.assetId || a.roomId !== b.roomId ||
-      JSON.stringify(a.position) !== JSON.stringify(b.position) ||
-      JSON.stringify(a.rotation) !== JSON.stringify(b.rotation) ||
-      JSON.stringify(a.scale) !== JSON.stringify(b.scale) ||
-      JSON.stringify(a.size) !== JSON.stringify(b.size)
-    ) return false;
-  }
+  // Stairs carve floor/ceiling cutout holes in buildingGroup and require a full rebuild if modified.
+  const prevStairs = prev.interior.objects.filter(o => o.kind === 'stairs');
+  const nextStairs = next.interior.objects.filter(o => o.kind === 'stairs');
+  if (JSON.stringify(prevStairs) !== JSON.stringify(nextStairs)) return false;
   return true;
+}
+
+export interface SyncSceneResult {
+  sunOrGeoChanged: boolean;
+  lightingChanged: boolean;
+  buildingMatsChanged: boolean;
+  furnitureChanged: boolean;
+}
+
+export function syncDesignSceneGroups(
+  groups: { buildingGroup: THREE.Group; furnitureGroup: THREE.Group; lightingGroup: THREE.Group },
+  prev: MoppleProject,
+  next: MoppleProject,
+  nextMaterialsMap: Map<string, MoppleMaterial>,
+): SyncSceneResult {
+  const sunOrGeoChanged =
+    JSON.stringify(prev.metadata.sun) !== JSON.stringify(next.metadata.sun) ||
+    JSON.stringify(prev.metadata.geo) !== JSON.stringify(next.metadata.geo);
+  const lightingChanged = JSON.stringify(prev.lighting) !== JSON.stringify(next.lighting);
+
+  const prevMats = new Map(prev.materials.map(m => [m.id, m]));
+  const nextMats = new Map(next.materials.map(m => [m.id, m]));
+  const matChanged = (id?: string) => Boolean(id && JSON.stringify(prevMats.get(id)) !== JSON.stringify(nextMats.get(id)));
+
+  const prevRooms = new Map(prev.building.rooms.map(r => [r.id, r]));
+  const nextRooms = new Map(next.building.rooms.map(r => [r.id, r]));
+  const prevWalls = new Map(prev.building.walls.map(w => [w.id, w]));
+  const nextWalls = new Map(next.building.walls.map(w => [w.id, w]));
+
+  const roomWallLookup = (rooms: Map<string, MoppleProject['building']['rooms'][number]>, wallId: string) => {
+    for (const room of rooms.values()) if (room.boundary.some(e => e.wallId === wallId)) return room;
+    return undefined;
+  };
+  const buildingSlotChanged = (prevId?: string, nextId?: string) => prevId !== nextId || matChanged(nextId);
+
+  const materialsDefChanged = JSON.stringify(prev.materials) !== JSON.stringify(next.materials);
+  const buildingMatsChanged =
+    materialsDefChanged ||
+    next.building.rooms.some(r => JSON.stringify(prevRooms.get(r.id)?.materials) !== JSON.stringify(r.materials)) ||
+    next.building.walls.some(w => prevWalls.get(w.id)?.materialId !== w.materialId);
+
+  if (buildingMatsChanged) {
+    const resolve = createDesignMaterialResolver(next);
+    const before = new Set<THREE.Material>();
+    const after = new Set<THREE.Material>();
+    const collect = (target: Set<THREE.Material>) => {
+      groups.buildingGroup.traverse(node => {
+        if (node instanceof THREE.Mesh) {
+          for (const m of Array.isArray(node.material) ? node.material : [node.material]) target.add(m);
+        }
+      });
+    };
+    collect(before);
+
+    groups.buildingGroup.traverse(node => {
+      if (!(node instanceof THREE.Mesh)) return;
+      let nextMat: THREE.MeshPhysicalMaterial | undefined;
+      if (typeof node.userData.roomId === 'string') {
+        const pId = prevRooms.get(node.userData.roomId)?.materials?.floor;
+        const nId = nextRooms.get(node.userData.roomId)?.materials?.floor;
+        if (buildingSlotChanged(pId, nId)) nextMat = resolve(nId, '#c4b59f', 'floor');
+      } else if (node.userData.isCeiling && typeof node.userData.ceilingRoomId === 'string') {
+        const pr = prevRooms.get(node.userData.ceilingRoomId), nr = nextRooms.get(node.userData.ceilingRoomId);
+        const pId = pr?.materials?.ceiling ?? pr?.materials?.wall;
+        const nId = nr?.materials?.ceiling ?? nr?.materials?.wall;
+        if (buildingSlotChanged(pId, nId)) nextMat = resolve(nId, '#ded9cf', 'wall');
+      } else if (typeof node.userData.wallId === 'string') {
+        const pw = prevWalls.get(node.userData.wallId), nw = nextWalls.get(node.userData.wallId);
+        const pr = roomWallLookup(prevRooms, node.userData.wallId), nr = roomWallLookup(nextRooms, node.userData.wallId);
+        const pId = pw?.materialId ?? pr?.materials?.wall;
+        const nId = nw?.materialId ?? nr?.materials?.wall;
+        if (buildingSlotChanged(pId, nId)) nextMat = resolve(nId, '#ded9cf', 'wall');
+      } else if (typeof node.userData.roofMaterialId === 'string') {
+        if (matChanged(node.userData.roofMaterialId)) nextMat = resolve(node.userData.roofMaterialId, '#363d3a');
+      } else if (typeof node.userData.slatMaterialId === 'string') {
+        if (matChanged(node.userData.slatMaterialId)) nextMat = resolve(node.userData.slatMaterialId);
+      } else if (typeof node.userData.doorMaterialId === 'string') {
+        if (matChanged(node.userData.doorMaterialId || undefined)) nextMat = resolve(node.userData.doorMaterialId || undefined, '#8c6e52');
+      } else if (typeof node.userData.glazingMaterialId === 'string') {
+        if (matChanged(node.userData.glazingMaterialId)) nextMat = resolve(node.userData.glazingMaterialId, '#a8c6be');
+      }
+      if (nextMat) {
+        node.material = node.userData.cutawayHeight !== undefined ? nextMat.clone() : nextMat;
+      }
+    });
+
+    collect(after);
+    for (const old of before) if (!after.has(old)) old.dispose();
+  }
+
+  let furnitureChanged = false;
+  const prevObjects = new Map(prev.interior.objects.map(o => [o.id, o]));
+  const nextObjects = new Map(next.interior.objects.map(o => [o.id, o]));
+
+  for (const old of prev.interior.objects) {
+    if (!nextObjects.has(old.id)) {
+      const existing = groups.furnitureGroup.getObjectByName(old.id);
+      if (existing) {
+        groups.furnitureGroup.remove(existing);
+        disposeTree(existing);
+      }
+      furnitureChanged = true;
+    }
+  }
+
+  for (const obj of next.interior.objects) {
+    const old = prevObjects.get(obj.id);
+    const existing = groups.furnitureGroup.getObjectByName(obj.id);
+    if (!old || !existing) {
+      if (existing) {
+        groups.furnitureGroup.remove(existing);
+        disposeTree(existing);
+      }
+      groups.furnitureGroup.add(createFurnitureMesh(obj, nextMaterialsMap));
+      furnitureChanged = true;
+      continue;
+    }
+
+    const materialChanged =
+      old.materialId !== obj.materialId ||
+      JSON.stringify(old.materialOverrides) !== JSON.stringify(obj.materialOverrides) ||
+      matChanged(obj.materialId) ||
+      Boolean(obj.materialOverrides?.some(ov => matChanged(ov.materialId)));
+    const shapeChanged =
+      old.kind !== obj.kind ||
+      old.assetId !== obj.assetId ||
+      JSON.stringify(old.size) !== JSON.stringify(obj.size);
+
+    if (materialChanged || shapeChanged) {
+      groups.furnitureGroup.remove(existing);
+      disposeTree(existing);
+      groups.furnitureGroup.add(createFurnitureMesh(obj, nextMaterialsMap));
+      furnitureChanged = true;
+      continue;
+    }
+
+    let transformed = false;
+    if (old.position.x !== obj.position.x || old.position.y !== obj.position.y || old.position.z !== obj.position.z) {
+      existing.position.set(obj.position.x, obj.position.y, obj.position.z);
+      transformed = true;
+    }
+    if (old.rotation.x !== obj.rotation.x || old.rotation.y !== obj.rotation.y || old.rotation.z !== obj.rotation.z) {
+      existing.rotation.set(obj.rotation.x, obj.rotation.y, obj.rotation.z);
+      transformed = true;
+    }
+    if (old.scale.x !== obj.scale.x || old.scale.y !== obj.scale.y || old.scale.z !== obj.scale.z) {
+      const base = (existing.userData.baseScale as { x: number; y: number; z: number } | undefined) ?? { x: 1, y: 1, z: 1 };
+      existing.scale.set(base.x * obj.scale.x, base.y * obj.scale.y, base.z * obj.scale.z);
+      transformed = true;
+    }
+    if (old.roomId !== obj.roomId) {
+      existing.userData.roomId = obj.roomId;
+      transformed = true;
+    }
+    if (transformed) furnitureChanged = true;
+  }
+
+  if (lightingChanged) {
+    const sameStructure =
+      prev.lighting.length === next.lighting.length &&
+      next.lighting.every((light, i) => light.id === prev.lighting[i].id && light.type === prev.lighting[i].type);
+    if (sameStructure) {
+      for (const light of next.lighting) {
+        const node = groups.lightingGroup.getObjectByName(light.id);
+        if (light.type === 'ambient' && node instanceof THREE.AmbientLight) {
+          node.color.set(light.color); node.intensity = light.intensity;
+        } else if (light.type === 'directional' && node instanceof THREE.DirectionalLight) {
+          node.color.set(light.color); node.intensity = light.intensity;
+          node.position.set(light.position.x, light.position.y, light.position.z);
+          node.target.position.set(light.target.x, light.target.y, light.target.z);
+          node.target.updateMatrixWorld();
+        } else if (light.type === 'point' && node instanceof THREE.PointLight) {
+          node.color.set(light.color); node.intensity = light.intensity; node.distance = light.range;
+          node.position.set(light.position.x, light.position.y, light.position.z);
+        }
+      }
+    } else {
+      disposeTree(groups.lightingGroup);
+      const courtyard = next.project.id === 'courtyard_residence';
+      for (const light of next.lighting) createDesignLightNode(light, courtyard, groups.lightingGroup);
+    }
+  }
+
+  return { sunOrGeoChanged, lightingChanged, buildingMatsChanged, furnitureChanged };
 }
 
 export function createDesignMaterialResolver(project: MoppleProject) {

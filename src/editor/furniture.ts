@@ -309,10 +309,19 @@ export function createFurnitureMesh(
   }
 
   // Apply object transform
-  if (obj.size) {
-    const bounds=new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3());
-    group.scale.set(obj.size.x/Math.max(bounds.x,.001)*obj.scale.x,obj.size.y/Math.max(bounds.y,.001)*obj.scale.y,obj.size.z/Math.max(bounds.z,.001)*obj.scale.z);
-  } else group.scale.set(obj.scale.x, obj.scale.y, obj.scale.z);
+  const baseScale = obj.size
+    ? (() => {
+        const bounds = new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3());
+        return {
+          x: obj.size.x / Math.max(bounds.x, .001),
+          y: obj.size.y / Math.max(bounds.y, .001),
+          z: obj.size.z / Math.max(bounds.z, .001),
+        };
+      })()
+    : { x: 1, y: 1, z: 1 };
+  group.userData.baseScale = baseScale;
+  group.userData.sizeKey = obj.size ? `${obj.size.x},${obj.size.y},${obj.size.z}` : '';
+  group.scale.set(baseScale.x * obj.scale.x, baseScale.y * obj.scale.y, baseScale.z * obj.scale.z);
   group.position.set(obj.position.x, obj.position.y, obj.position.z);
   group.rotation.set(obj.rotation.x, obj.rotation.y, obj.rotation.z);
 
