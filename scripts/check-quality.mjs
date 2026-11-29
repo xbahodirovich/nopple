@@ -128,8 +128,10 @@ try {
   assert.equal(await page.locator('#quality-mode').inputValue(), 'high');
   assert.equal(await page.locator('#model-view canvas').getAttribute('data-quality'), 'high');
 
+  await page.locator('#share-export-toggle').click();
   const [highPlanDl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action="plan"]').click()]);
   const highPlan = await readFile(await highPlanDl.path());
+  await page.locator('#share-export-toggle').click();
   const [highRoomDl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action="room"]').click()]);
   const highRoom = await readFile(await highRoomDl.path());
 
@@ -139,8 +141,10 @@ try {
   assert.equal(await page.locator('#model-view canvas').getAttribute('data-quality'), 'low');
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 
+  await page.locator('#share-export-toggle').click();
   const [lowPlanDl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action="plan"]').click()]);
   const lowPlan = await readFile(await lowPlanDl.path());
+  await page.locator('#share-export-toggle').click();
   const [lowRoomDl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action="room"]').click()]);
   const lowRoom = await readFile(await lowRoomDl.path());
 

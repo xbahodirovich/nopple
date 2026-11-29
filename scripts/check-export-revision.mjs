@@ -48,7 +48,9 @@ try {
   const previewSrcs = await page.locator('#finish-warm_oak, #exterior, #room-thumbnail').evaluateAll(imgs => imgs.map(img => img.src));
   assert.ok(previewSrcs.every(src => src.startsWith('blob:')), `Expected Blob URLs for preview cards, got: ${previewSrcs.join(', ')}`);
 
+  await page.locator('#share-export-toggle').click();
   const roomRev0 = await captureDownload(page, () => page.locator('[data-action="room"]').click());
+  await page.locator('#share-export-toggle').click();
   const planRev0 = await captureDownload(page, () => page.locator('[data-action="plan"]').click());
   assert.ok(roomRev0.data.subarray(0, 8).equals(PNG_MAGIC));
   assert.ok(planRev0.data.subarray(0, 8).equals(PNG_MAGIC));
@@ -58,6 +60,7 @@ try {
   await page.waitForTimeout(150);
 
   // Change sunlight while cards are scrolled out of view.
+  await page.locator('[data-rail="finishes"]').click();
   await page.locator('#sunlight').evaluate(el => {
     el.value = '14';
     el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -86,6 +89,7 @@ try {
   assert.equal(await page.locator('.card-refresh:not([hidden])').count(), 0);
 
   // Room view export reflects the updated sunlight revision.
+  await page.locator('#share-export-toggle').click();
   const roomRev1 = await captureDownload(page, () => page.locator('[data-action="room"]').click());
   assert.ok(roomRev1.data.subarray(0, 8).equals(PNG_MAGIC));
   assert.equal(roomRev1.data.equals(roomRev0.data), false, 'Room view export returned cached pre-edit revision');
@@ -94,20 +98,25 @@ try {
   // then export Plan PNG + Room view immediately while cards are still stale.
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(150);
+  await page.locator('[data-rail="rooms"]').click();
   await page.locator('#target-picker').selectOption('room:living');
+  await page.locator('[data-rail="prompt"]').click();
   await page.locator('#request').fill('make the floor dark oak');
   await page.locator('#edit-form button[type="submit"]').click();
   await page.locator('#review[open]').waitFor();
   await page.locator('#apply').click();
   await page.waitForFunction(() => document.querySelectorAll('.stale').length === 5);
 
+  await page.locator('#share-export-toggle').click();
   const planRev2 = await captureDownload(page, () => page.locator('[data-action="plan"]').click());
+  await page.locator('#share-export-toggle').click();
   const roomRev2 = await captureDownload(page, () => page.locator('[data-action="room"]').click());
   assert.equal(planRev2.data.equals(planRev0.data), false, 'Plan PNG export returned cached pre-edit revision');
   assert.equal(roomRev2.data.equals(roomRev1.data), false, 'Room view export did not update after floor edit');
 
   // 2. /advanced: change sunlight + floor finish, verify ZIP, PNG and room view match current revision
   await page.goto(`${base}/advanced`, { waitUntil: 'networkidle' });
+  await page.locator('#cad-file-toggle').click();
   await page.locator('#btn-new-home').click();
   await page.locator('[data-starter="courtyard"]').click();
   await page.locator('#brief-next').click();

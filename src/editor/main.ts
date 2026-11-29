@@ -4,12 +4,12 @@ import { createSelectionEditor } from './selection-editor.ts';
 import { previewEditWithAi, previewLocalEdit } from '../project/preview.ts';
 import { track } from '../alpha/telemetry.ts';
 import { shareHome } from '../alpha/projects.ts';
-import { exportPlan, download, materialsPdf } from '../alpha/exporters.ts';
+import { exportPlan, download, materialsPdf, planDxf } from '../alpha/exporters.ts';
 import { materialsCsv, materialsSchedule } from '../project/materials.ts';
 import { initStudioBranding } from '../alpha/studio-ui.ts';
 import { saveHome, saveLocation } from '../alpha/projects.ts';
 import { errorMessage, labelControls, reportEditorError } from './ui.ts';
-import '@fontsource-variable/inter';
+import '../design-v2-tokens.css';
 import './editor.css';
 import './studio.css';
 import example from '../../examples/modern-house.mopple?raw';
@@ -89,9 +89,89 @@ export function initEditor() {
   const btnCloseAiSettings = document.getElementById('btn-close-ai-settings') as HTMLButtonElement;
 
   // 1. Instantiate 2D & 3D Renderers
+  const coordsEl = document.getElementById('cad-coords');
+  const measureEl = document.getElementById('cad-measure-readout');
+  const zoomEl = document.getElementById('cad-zoom-readout');
+  const snapEl = document.getElementById('cad-snap-readout');
+
   const canvas2d = new Canvas2D(pane2D, {
     engine,
     onSelect: (entity) => handleSelect(entity),
+    onCursorMove: (coords) => {
+      if (coordsEl) coordsEl.textContent = coords ? `X: ${coords.x.toFixed(2)} m · Z: ${coords.z.toFixed(2)} m` : 'X: — · Z: —';
+    },
+    onZoomChange: (pct) => {
+      if (zoomEl) zoomEl.textContent = `${pct}%`;
+    },
+    onMeasureChange: (m) => {
+      if (measureEl) measureEl.textContent = m ? `Tape: ${m.length.toFixed(2)} m (Δx ${Math.abs(m.dx).toFixed(2)} · Δz ${Math.abs(m.dz).toFixed(2)})` : `Tool: ${canvas2d.getToolMode() === 'measure' ? 'Measure (drag 2 points)' : 'Select'}`;
+    },
+  });
+
+  // CAD Grouped Menu Popovers (File / Export)
+  const cadMenus = [
+    { btn: document.getElementById('cad-file-toggle'), menu: document.getElementById('cad-file-menu') },
+    { btn: document.getElementById('cad-export-toggle'), menu: document.getElementById('cad-export-menu') },
+  ];
+  const closeCadMenus = (except?: HTMLElement | null) => {
+    for (const m of cadMenus) {
+      if (m.menu && m.menu !== except) {
+        m.menu.hidden = true;
+        m.btn?.setAttribute('aria-expanded', 'false');
+      }
+    }
+  };
+  for (const m of cadMenus) {
+    m.btn?.addEventListener('click', e => {
+      e.stopPropagation();
+      const opening = Boolean(m.menu?.hidden);
+      closeCadMenus(opening ? m.menu : null);
+      if (m.menu) m.menu.hidden = !opening;
+      m.btn?.setAttribute('aria-expanded', String(opening));
+    });
+  }
+  document.addEventListener('click', e => {
+    if (!(e.target as HTMLElement).closest('.cad-dropdown')) closeCadMenus();
+  }, { signal: events.signal });
+
+  // CAD Left Tool Rail wiring (Select, Ruler/Measure, Snap, Grid)
+  const toolSelectBtn = document.getElementById('cad-tool-select');
+  const toolMeasureBtn = document.getElementById('cad-tool-measure');
+  const snapToggleBtn = document.getElementById('cad-snap-toggle');
+  const gridToggleBtn = document.getElementById('cad-grid-toggle');
+  const setCadTool = (mode: 'select' | 'measure') => {
+    canvas2d.setToolMode(mode);
+    toolSelectBtn?.setAttribute('aria-pressed', String(mode === 'select'));
+    toolMeasureBtn?.setAttribute('aria-pressed', String(mode === 'measure'));
+    if (measureEl) measureEl.textContent = mode === 'measure' ? 'Tool: Measure (drag 2 points)' : 'Tool: Select';
+    if (mode === 'measure' && viewMode === '3d') setViewMode('split');
+  };
+  toolSelectBtn?.addEventListener('click', () => setCadTool('select'));
+  toolMeasureBtn?.addEventListener('click', () => setCadTool(canvas2d.getToolMode() === 'measure' ? 'select' : 'measure'));
+
+  let snapOn = true;
+  const toggleSnap = () => {
+    snapOn = !snapOn;
+    canvas2d.setSnapEnabled(snapOn);
+    snapToggleBtn?.setAttribute('aria-pressed', String(snapOn));
+    if (snapEl) snapEl.textContent = snapOn ? 'Snap: 0.10 m' : 'Snap: Off';
+  };
+  snapToggleBtn?.addEventListener('click', toggleSnap);
+
+  let gridOn = true;
+  gridToggleBtn?.addEventListener('click', () => {
+    gridOn = !gridOn;
+    canvas2d.setGridVisible(gridOn);
+    gridToggleBtn.setAttribute('aria-pressed', String(gridOn));
+  });
+
+  document.getElementById('cad-branding-toggle')?.addEventListener('click', () => {
+    closeCadMenus();
+    const branding = document.getElementById('studio-branding') as HTMLDetailsElement | null;
+    if (branding) {
+      branding.hidden = false;
+      branding.open = true;
+    }
   });
 
   let canvas3d: Canvas3D | undefined;
@@ -108,11 +188,20 @@ export function initEditor() {
 
   for (const format of ['png','pdf'] as const) document.getElementById(`export-${format}`)?.addEventListener('click',()=>{ track('export_clicked',{format}); void exportPlan(engine.getSnapshot(),format).catch(e=>showStatus(errorMessage(e),'error')); });
   document.getElementById('export-3d')?.addEventListener('click',()=>{track('export_clicked',{format:'3d'});if(!canvas3d){showStatus('3D is unavailable in this browser.','error');return;}void canvas3d.screenshot().then(blob=>download(blob,'mopple-3d.png')).catch(e=>showStatus(errorMessage(e),'error'));});
-  document.getElementById('export-glb')?.addEventListener('click',()=>{track('export_clicked',{format:'glb'});if(!canvas3d){showStatus('3D is unavailable in this browser.','error');return;}void canvas3d.exportGlb().then(blob=>download(blob,'mopple-home.glb')).catch(e=>showStatus(errorMessage(e),'error'));});
-  document.getElementById('export-materials-csv')?.addEventListener('click',()=>{track('export_clicked',{format:'materials-csv'});const blob=new Blob([materialsCsv(materialsSchedule(engine.getSnapshot()))],{type:'text/csv;charset=utf-8'});download(blob,'mopple-materials.csv');});
-  document.getElementById('export-materials-pdf')?.addEventListener('click',()=>{track('export_clicked',{format:'materials-pdf'});try{download(materialsPdf(engine.getSnapshot()),'mopple-materials.pdf');}catch(e){showStatus(errorMessage(e),'error');}});
+  document.getElementById('export-glb')?.addEventListener('click',()=>{closeCadMenus();track('export_clicked',{format:'glb'});if(!canvas3d){showStatus('3D is unavailable in this browser.','error');return;}void canvas3d.exportGlb().then(blob=>download(blob,'mopple-home.glb')).catch(e=>showStatus(errorMessage(e),'error'));});
+  document.getElementById('export-dxf')?.addEventListener('click',()=>{closeCadMenus();track('export_clicked',{format:'dxf'});const floorId=floorPicker?.value||engine.getSnapshot().building.floors[0]?.id;const dxf=planDxf(engine.getSnapshot(),floorId);download(new Blob([dxf],{type:'application/dxf;charset=utf-8'}),`mopple-plan-${floorId??'floor'}.dxf`);showStatus('CAD DXF plan exported (meters).','success');});
+  document.getElementById('export-materials-csv')?.addEventListener('click',()=>{closeCadMenus();track('export_clicked',{format:'materials-csv'});const blob=new Blob([materialsCsv(materialsSchedule(engine.getSnapshot()))],{type:'text/csv;charset=utf-8'});download(blob,'mopple-materials.csv');});
+  document.getElementById('export-materials-pdf')?.addEventListener('click',()=>{closeCadMenus();track('export_clicked',{format:'materials-pdf'});try{download(materialsPdf(engine.getSnapshot()),'mopple-materials.pdf');}catch(e){showStatus(errorMessage(e),'error');}});
+  document.querySelectorAll<HTMLButtonElement>('[data-cad-export]').forEach(btn=>btn.addEventListener('click',()=>{
+    closeCadMenus();
+    const kind=btn.dataset.cadExport;
+    if(kind==='delivery')document.getElementById('btn-delivery')?.click();
+    else if(kind==='png')document.getElementById('export-png')?.click();
+    else if(kind==='pdf')document.getElementById('export-pdf')?.click();
+    else if(kind==='3d')document.getElementById('export-3d')?.click();
+  }));
   initStudioBranding();
-  document.getElementById('share-home')?.addEventListener('click',()=>{void shareHome(engine.getSnapshot()).then(async url=>{track('home_shared');try{await navigator.clipboard.writeText(url);showStatus('Read-only share link copied.','success');}catch{const link=document.createElement('a');link.href=url;link.textContent='Open your share link';link.target='_blank';link.rel='noopener';document.querySelector('.workspace-tools')?.append(link);showStatus('Share link ready. Open it to copy the address.','success');}}).catch(e=>showStatus(errorMessage(e),'error'));});
+  document.getElementById('share-home')?.addEventListener('click',()=>{closeCadMenus();void shareHome(engine.getSnapshot()).then(async url=>{track('home_shared');try{await navigator.clipboard.writeText(url);showStatus('Read-only share link copied.','success');}catch{const link=document.createElement('a');link.href=url;link.textContent='Open your share link';link.target='_blank';link.rel='noopener';document.querySelector('.cad-statusbar')?.append(link);showStatus('Share link ready. Open it to copy the address.','success');}}).catch(e=>showStatus(errorMessage(e),'error'));});
   const architectureControls = canvas3d ? createArchitectureControls(pane3D, engine, canvas3d, entity => handleSelect(entity)) : undefined;
   architectureControls?.setView('cutaway');
   if (architectureControls) cleanups.push(() => architectureControls.destroy());
@@ -674,10 +763,27 @@ export function initEditor() {
     }
 
 
-    // S: Toggle Solar Study
     if (e.key.toLowerCase() === 's' && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
       toggleSolarPanel();
+      return;
+    }
+
+    if (e.key.toLowerCase() === 'v' && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      setCadTool('select');
+      return;
+    }
+
+    if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      setCadTool(canvas2d.getToolMode() === 'measure' ? 'select' : 'measure');
+      return;
+    }
+
+    if (e.key.toLowerCase() === 'g' && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      toggleSnap();
       return;
     }
 
@@ -704,9 +810,14 @@ export function initEditor() {
       return;
     }
 
-    // Escape: clear selection
+    // Escape: clear selection, popovers or measure tool
     if (e.key === 'Escape') {
-      handleSelect(null);
+      closeCadMenus();
+      if (canvas2d.getToolMode() === 'measure') {
+        setCadTool('select');
+      } else {
+        handleSelect(null);
+      }
       return;
     }
 

@@ -345,9 +345,9 @@ export function drawFurniture2D(
   ctx.rotate(-obj.rotation.y); // Canvas rotation
 
   // Object boundary fill
-  ctx.fillStyle = isSelected ? 'rgba(168, 232, 210, 0.35)' : 'rgba(255, 255, 255, 0.08)';
-  ctx.strokeStyle = isSelected ? '#a8e8d2' : '#627a72';
-  ctx.lineWidth = isSelected ? 0.04 : 0.02;
+  ctx.fillStyle = isSelected ? 'rgba(65, 161, 207, 0.22)' : 'rgba(249, 250, 247, 0.92)';
+  ctx.strokeStyle = isSelected ? '#41a1cf' : '#282834';
+  ctx.lineWidth = isSelected ? 0.04 : 0.022;
 
   // Rounded rectangle
   const r = Math.min(0.1, hw, hd);
@@ -366,7 +366,7 @@ export function drawFurniture2D(
   ctx.stroke();
 
   // Internal architectural symbols depending on kind
-  ctx.strokeStyle = isSelected ? '#a8e8d2' : '#8aa39b';
+  ctx.strokeStyle = isSelected ? '#0081c0' : '#646464';
   ctx.lineWidth = 0.015;
 
   if (obj.kind === 'sofa') {
@@ -419,7 +419,7 @@ export function drawFurniture2D(
   }
 
   // Forward direction indicator (arrow on front edge)
-  ctx.fillStyle = isSelected ? '#a8e8d2' : '#5b756b';
+  ctx.fillStyle = isSelected ? '#0081c0' : '#646464';
   ctx.beginPath();
   ctx.moveTo(0, hd);
   ctx.lineTo(-0.08, hd - 0.12);

@@ -170,7 +170,7 @@ export class Canvas3D {
     // Renderer
     this.renderer = new THREE.WebGLRenderer({ antialias: initialQuality.tier === 'high', alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, initialQuality.maxPixelRatio));
-    this.renderer.setClearColor(this.project.project.id==='courtyard_residence'?0x010202:0x0a0d0c, 1);
+    this.renderer.setClearColor(0xf2f4f0, 1);
     this.renderer.localClippingEnabled=true;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -888,7 +888,7 @@ export class Canvas3D {
           Math.hypot(footprint.width, footprint.depth) * 0.55,
           32
         );
-        const ringMat = new THREE.MeshBasicMaterial({ color: 0xa8e8d2, side: THREE.DoubleSide });
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x41a1cf, side: THREE.DoubleSide });
         const ring = new THREE.Mesh(ringGeo, ringMat);
         ring.rotation.x = -Math.PI / 2;
         ring.position.set(obj.position.x, obj.position.y + 0.02, obj.position.z);

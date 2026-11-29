@@ -1,0 +1,131 @@
+/* design-v2 — General Intelligence Company Style Reference: "Literary journal beside a bonfire" */
+@import '@fontsource-variable/fraunces/wght.css';
+@import '@fontsource-variable/source-serif-4/wght.css';
+@import '@fontsource-variable/inter/wght.css';
+
+:root {
+  color-scheme: light;
+
+  /* Colors (exact design-v2.md palette) */
+  --color-parchment: #fefffc;
+  --color-paper: #ffffff;
+  --color-linen: #f9faf7;
+  --color-ink-black: #171717;
+  --color-graphite: #2c2c2c;
+  --color-charcoal: #444141;
+  --color-ash: #646464;
+  --color-fog: #b4b8b4;
+  --color-mist: #dee2de;
+  --color-twilight: #282834;
+  --color-dusk: #1f1f29;
+  --color-signal-blue: #41a1cf;
+  --color-signal-blue-text: #0e6f9e; /* >= 5.2:1 on #ffffff / #fefffc for small interactive labels */
+  --color-signal-blue-tint: rgba(65, 161, 207, 0.10);
+  --color-cerulean: #0081c0;
+  --color-danger: #a62b21;
+  --color-danger-bg: #fdf2f1;
+  --color-success: #256847;
+  --color-success-bg: #edf6f1;
+  --color-warning: #8a5a00;
+  --color-warning-bg: #fbf4e4;
+
+  /* Surfaces */
+  --surface-parchment-canvas: #fefffc;
+  --surface-paper-card: #ffffff;
+  --surface-linen-wash: #f9faf7;
+  --surface-vivid-blue: #0081c0;
+
+  /* Typography — Font Families */
+  --font-ppmondwest: 'Fraunces Variable', 'Fraunces', 'Source Serif 4 Variable', Georgia, serif;
+  --font-af: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font-ppmondwest);
+  --font-sans: var(--font-af);
+
+  /* Typography — Scale */
+  --text-caption: 13px;
+  --leading-caption: 1.3;
+  --tracking-caption: -0.13px;
+  --text-body-sm: 15px;
+  --leading-body-sm: 1.35;
+  --tracking-body-sm: -0.15px;
+  --text-subheading: 18px;
+  --leading-subheading: 1.35;
+  --tracking-subheading: -0.18px;
+  --text-heading-sm: 27px;
+  --leading-heading-sm: 1.3;
+  --tracking-heading-sm: -0.04em;
+  --text-heading: 40px;
+  --leading-heading: 1.1;
+  --tracking-heading: -0.02em;
+  --text-heading-lg: 48px;
+  --leading-heading-lg: 1.1;
+  --tracking-heading-lg: -0.02em;
+  --text-display: 54px;
+  --leading-display: 1.1;
+  --tracking-display: -0.02em;
+
+  /* Typography — Weights */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  /* Spacing */
+  --spacing-unit: 4px;
+  --spacing-4: 4px;
+  --spacing-8: 8px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-20: 20px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --spacing-40: 40px;
+  --spacing-48: 48px;
+  --spacing-64: 64px;
+  --spacing-80: 80px;
+
+  /* Layout */
+  --page-max-width: 1200px;
+
+  /* Border Radius */
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+  --radius-nav: 50px;
+  --radius-cards: 12px;
+  --radius-buttons: 8px;
+  --radius-large-surfaces: 24px;
+
+  /* Elevation (no shadows on buttons; hairlines + low-opacity elevation on cards/nav) */
+  --shadow-sm: rgba(0, 0, 0, 0.12) 0px 2px 6px 0px;
+  --shadow-subtle: rgba(0, 0, 0, 0.08) 0px 1px 1px 0px, rgba(0, 0, 0, 0.06) 0px 4px 5px 0px;
+  --shadow-subtle-2: rgb(222, 226, 222) 0px 0px 0px 1px;
+  --shadow-subtle-3: rgba(0, 0, 0, 0.06) 0px 2px 2px 0px, rgba(0, 0, 0, 0.04) 0px 0px 0px 5px;
+  --shadow-sm-2: rgba(0, 0, 0, 0.05) 0px 1px 8px 0px;
+
+  /* Motion (Emil Kowalski / UI Animation curves) */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-move: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-press: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+
+  /* Focus ring */
+  --v2-focus-ring: 0 0 0 2px #fefffc, 0 0 0 4px #41a1cf;
+
+  /* App Editor Semantic Mapping */
+  --bg-void: var(--color-parchment);
+  --bg-surface: var(--color-paper);
+  --bg-surface-elevated: var(--color-linen);
+  --bg-hover: var(--color-linen);
+  --bg-input: var(--color-linen);
+  --border-subtle: var(--color-mist);
+  --border-focus: var(--color-signal-blue);
+  --mint: var(--color-twilight);
+  --mint-dim: var(--color-signal-blue-tint);
+  --text-primary: var(--color-ink-black);
+  --text-secondary: var(--color-charcoal);
+  --text-muted: var(--color-ash);
+  --danger: var(--color-danger);
+  --font: var(--font-af);
+}

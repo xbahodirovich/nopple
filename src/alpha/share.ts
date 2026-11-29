@@ -1,5 +1,8 @@
 import {initLanguage} from '../i18n/index.ts';
+import '@fontsource-variable/fraunces';
+import '@fontsource-variable/source-serif-4';
 import '@fontsource-variable/inter';
+import '../design-v2-tokens.css';
 import '../editor/editor.css';
 import './surfaces.css';
 import {loadShared} from './projects.ts';

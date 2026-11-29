@@ -102,7 +102,59 @@ Object.assign(messages,{
  '3D quality':['Качество 3D','3D sifat'],
  'Auto':['Авто','Avto'],
  'High':['Высокое','Yuqori'],
- 'Low':['Низкое','Past']
+ 'Low':['Низкое','Past'],
+ 'Pro CAD':['Про САПР','Pro SAPR'],
+ 'PRO CAD':['ПРО САПР','PRO SAPR'],
+ 'Pro CAD Studio':['Студия Pro САПР','Pro SAPR Studiyasi'],
+ 'Cutaway 3D':['Разрез 3D','3D kesim'],
+ 'Blueprint':['Чертёж','Chizma'],
+ 'Golden hour':['Золотой час','Oltin soat'],
+ 'Drag to orbit':['Вращайте мышью','Aylantirish uchun torting'],
+ 'Courtyard residence · interactive 3D maquette':['Дом с внутренним двором · интерактивный 3D-макет','Hovlili uy · interaktiv 3D maket'],
+ 'Architecture, furnished interiors, and measured CAD sheets in one place.':['Архитектура, меблированные интерьеры и чертежи САПР в одном месте.','Arxitektura, jihozlangan interyer va o‘lchamli chizmalar bir joyda.'],
+ 'Two depths, one home.':['Два уровня точности — один дом.','Ikki daraja — bitta uy.'],
+ 'Start in the calm room editor for quick layouts and finishes, or switch anytime to the full CAD workstation with synchronized 2D drafting, tape measure, and DXF sheets.':['Начните в простом редакторе для быстрой расстановки и отделки или перейдите в профессиональную САПР-станцию с 2D-черчением, рулеткой и экспортом в DXF.','Tezkor joylashtirish va pardoz uchun oddiy tahrirchidan boshlang yoki istalgan payt 2D chizma, ruletka va DXF eksportiga ega Pro SAPR studiyasiga o‘ting.'],
+ 'Simple Editor':['Простой редактор','Oddiy tahrirchi'],
+ 'Visual furniture catalog, live material comparisons, and guided room edits without button clutter.':['Наглядный каталог мебели, сравнение материалов и редактирование комнат без лишних кнопок.','Ko‘rinadigan mebel katalogi, materiallarni solishtirish va ortiqcha tugmalarsiz tahrirlash.'],
+ 'Open Simple Editor':['Открыть простой редактор','Oddiy tahrirchini ochish'],
+ 'Synchronized 2D/3D drafting, layer outliner, tape measure tool, solar heliodon, and DXF / PDF / GLB export.':['Синхронное 2D/3D-черчение, дерево слоёв, рулетка, солнечный гелиодон и экспорт в DXF / PDF / GLB.','Sinxron 2D/3D chizish, qatlamlar ro‘yxati, ruletka, quyosh tahlili va DXF / PDF / GLB eksporti.'],
+ 'Open Pro CAD':['Открыть Pro САПР','Pro SAPRni ochish'],
+ 'What you can show':['Что вы можете показать','Nimalarni ko‘rsatish mumkin'],
+ 'CAD drafting & DXF':['Черчение САПР и DXF','SAPR chizmasi va DXF'],
+ 'Your email address…':['Ваш email…','Email manzilingiz…'],
+ 'Join waitlist':['Подписаться','Ro‘yxatga qo‘shilish'],
+ 'Share & export ▾':['Экспорт и доступ ▾','Ulashish va eksport ▾'],
+ 'More ▾':['Ещё ▾','Yana ▾'],
+ 'Furnish':['Мебель','Mebel'],
+ 'Plan & Rooms':['План и комнаты','Reja va xonalar'],
+ 'Edit':['ИИ-правка','Tahrirlash'],
+ 'Click an item to drop it into the active room.':['Нажмите на предмет, чтобы добавить его в активную комнату.','Faol xonaga qo‘shish uchun buyumni bosing.'],
+ 'Sofa':['Диван','Divan'],
+ 'Bed':['Кровать','Karavot'],
+ 'Dining table':['Обеденный стол','Ovqat stoli'],
+ 'Chair':['Стул','Stul'],
+ 'Cabinet':['Шкаф','Shkaf'],
+ 'Floor lamp':['Торшер','Pol chirog‘i'],
+ 'Indoor plant':['Комнатное растение','Xona o‘simligi'],
+ 'Appliance':['Техника','Texnika'],
+ 'Select any room or item on the canvas, or pick below.':['Выберите комнату или предмет на плане либо из списка ниже.','Maydondan yoki quyidagi ro‘yxatdan xona yo buyumni tanlang.'],
+ 'Shape the details':['Настройте детали','Tafsilotlarni sozlang'],
+ 'Rotate +45°':['Повернуть +45°','+45° aylantirish'],
+ 'Collapse side drawer':['Свернуть боковую панель','Yon panelni yig‘ish'],
+ 'File ▾':['Файл ▾','Fayl ▾'],
+ 'Export ▾':['Экспорт ▾','Eksport ▾'],
+ 'New home / Brief':['Новый дом / бриф','Yangi uy / brif'],
+ 'CAD Floor Plan (.dxf)':['План САПР (.dxf)','SAPR rejasi (.dxf)'],
+ 'ZIP Home Package…':['ZIP-пакет проекта…','ZIP loyiha to‘plami…'],
+ 'Select':['Выбор','Tanlash'],
+ 'Ruler':['Рулетка','Ruletka'],
+ 'Snap':['Привязка','Bog‘lash'],
+ 'Grid':['Сетка','To‘r'],
+ 'Solar':['Солнце','Quyosh'],
+ 'Gallery':['Галерея','Galereya'],
+ 'Brief':['Бриф','Brif'],
+ 'The CAD workstation works best on a larger screen.':['САПР-станция удобнее всего на большом экране.','SAPR ish stansiyasi katta ekranda qulayroq ishlaydi.'],
+ 'METERS':['МЕТРЫ','METR']
 });
 let language:Language='en';try{const saved=localStorage.getItem('nopple_language');if(saved==='ru'||saved==='uz')language=saved;}catch{}
 const measureTerms:Record<string,[string,string]>={"centerline length": ["длина по оси", "o‘q bo‘ylab uzunlik"], "height": ["высота", "balandlik"], "width": ["ширина", "kenglik"], "depth": ["глубина", "chuqurlik"], "thickness": ["толщина", "qalinlik"], "sill above floor": ["подоконник над полом", "tokchaning poldan balandligi"], "from wall start": ["от начала стены", "devor boshidan"], "preceding wall pier": ["предыдущий простенок", "oldingi devor oralig‘i"], "final wall pier": ["конечный простенок", "oxirgi devor oralig‘i"], "floor height": ["высота этажа", "qavat balandligi"], "elevation datum": ["высотная отметка", "sath belgisi"], "X extent (centerlines)": ["габарит X (по осям)", "X gabariti (o‘qlar)"], "Z extent (centerlines)": ["габарит Z (по осям)", "Z gabariti (o‘qlar)"], "ceiling height": ["высота потолка", "shift balandligi"], "polygon area (centerlines)": ["площадь контура (по осям)", "kontur maydoni (o‘qlar)"], "centerlines · meters": ["по осям · метры", "o‘qlar bo‘yicha · metr"]};
@@ -114,5 +166,5 @@ function translate(root:Node){const walker=document.createTreeWalker(root,NodeFi
 }
 export function normalizeLocalPrompt(input:string){const phrases:Record<string,string>={'сделай этот пол дубовым':'make this floor oak','сделай пол дубовым':'make this floor oak','polni eman qiling':'make this floor oak','сделай синим':'make it blue','ko‘k qiling':'make it blue',"ko'k qiling":'make it blue','покрась стену в белый':'paint this wall white','devorni oq qiling':'paint this wall white','сделай диван оливковым':'make the sofa olive green','divanni zaytunrang qiling':'make the sofa olive green','поверни на 45 градусов':'rotate 45 degrees','45 daraja aylantiring':'rotate 45 degrees'};return phrases[input.trim().toLowerCase()]??input;}
 export function initLanguage(){
-for(const brand of document.querySelectorAll<HTMLElement>('.product-brand,.brand-link,.page-heading>a,.stage-header .wordmark')){if(brand.querySelector('.brand-icon'))continue;const img=document.createElement('img');img.src=brandIcon;img.alt='';img.className='brand-icon';img.width=40;img.height=40;brand.prepend(img);brand.classList.add('has-brand-icon');}
-const host=document.querySelector('.site-header nav,.page-heading,.top-bar,.product-header,header');if(!host)return;const label=document.createElement('label');label.className='language-control';label.dataset.noTranslate='';const select=document.createElement('select');select.setAttribute('aria-label','Language / Язык / Til');select.innerHTML='<option value="en">English</option><option value="ru">Русский</option><option value="uz">O‘zbekcha</option>';select.value=language;label.append(select);host.append(label);let queued=false;const apply=()=>{document.documentElement.lang=language;translate(document.body);document.title=location.pathname==='/'?'Nopple — '+t('Show clients the home before it exists.'):'Nopple — '+t(location.pathname.includes('homes')?'My homes':location.pathname.includes('share')?'Shared home':'Editor');};select.onchange=()=>{language=select.value as Language;try{localStorage.setItem('nopple_language',language);}catch{}apply();};apply();new MutationObserver(()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;apply();});}).observe(document.body,{childList:true,subtree:true,characterData:true});}
+for(const brand of document.querySelectorAll<HTMLElement>('.product-brand,.brand-link,.brand-word,.page-heading>a,.stage-header .wordmark')){if(brand.querySelector('.brand-icon'))continue;const img=document.createElement('img');img.src=brandIcon;img.alt='';img.className='brand-icon';img.width=40;img.height=40;brand.prepend(img);brand.classList.add('has-brand-icon');}
+const host=document.querySelector('.site-header nav,.topbar-right,.top-bar .nav-actions,.page-heading,.product-header,header');if(!host)return;const label=document.createElement('label');label.className='language-control';label.dataset.noTranslate='';const select=document.createElement('select');select.setAttribute('aria-label','Language / Язык / Til');select.innerHTML='<option value="en">English</option><option value="ru">Русский</option><option value="uz">O‘zbekcha</option>';select.value=language;label.append(select);host.append(label);let queued=false;const apply=()=>{document.documentElement.lang=language;translate(document.body);document.title=location.pathname==='/'?'Nopple — '+t('Show clients the home before it exists.'):'Nopple — '+t(location.pathname.includes('homes')?'My homes':location.pathname.includes('share')?'Shared home':'Editor');};select.onchange=()=>{language=select.value as Language;try{localStorage.setItem('nopple_language',language);}catch{}apply();};apply();new MutationObserver(()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;apply();});}).observe(document.body,{childList:true,subtree:true,characterData:true});}

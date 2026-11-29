@@ -62,7 +62,7 @@ try {
     ctx.drawImage(images[0], 0, 0); const first = ctx.getImageData(0, 0, c.width, c.height).data;
     ctx.drawImage(images[1], 0, 0); const second = ctx.getImageData(0, 0, c.width, c.height).data;
     const bounds=document.querySelector('#pane-3d canvas').getBoundingClientRect();
-    const controls=[...document.querySelectorAll('.architecture-toolbar,.selection-editor:not([hidden])')].map(element=>{const rect=element.getBoundingClientRect();return {left:rect.left-bounds.left-3,right:rect.right-bounds.left+3,top:rect.top-bounds.top-3,bottom:rect.bottom-bounds.top+3};});
+    const controls=[...document.querySelectorAll('.architecture-controls,.selection-editor:not([hidden])')].map(element=>{const rect=element.getBoundingClientRect();return {left:rect.left-bounds.left-3,right:rect.right-bounds.left+3,top:rect.top-bounds.top-3,bottom:rect.bottom-bounds.top+3};});
     let count = 0, outsideControls=0, minX = c.width, minY = c.height, maxX = 0, maxY = 0;
     for (let i = 0; i < first.length; i += 4) if (first[i] !== second[i] || first[i+1] !== second[i+1] || first[i+2] !== second[i+2]) { const x = i / 4 % c.width, y = Math.floor(i / 4 / c.width); count++;if(!controls.some(rect=>x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom))outsideControls++; minX = Math.min(minX,x); minY = Math.min(minY,y); maxX = Math.max(maxX,x); maxY = Math.max(maxY,y); }
     return { count, outsideControls, minX, minY, maxX, maxY };

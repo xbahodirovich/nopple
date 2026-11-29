@@ -69,10 +69,18 @@ async function runEditorSequence(browser, base, query, smoke) {
   };
 
   await snapModel('initial');
+  await page.locator('#share-export-toggle').click();
   const [initialRoomDl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action="room"]').click()]);
   const initialRoom = await readFile(await initialRoomDl.path());
 
+  const selectTarget = async val => {
+    await page.locator('[data-rail="rooms"]').click();
+    await page.locator('#target-picker').selectOption(val);
+    await page.locator('[data-rail="prompt"]').click();
+  };
+
   // 1. Safe op: sunlight elevation
+  await page.locator('[data-rail="finishes"]').click();
   await page.locator('#sunlight').evaluate(el => {
     el.value = '18';
     el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -80,7 +88,7 @@ async function runEditorSequence(browser, base, query, smoke) {
   await snapModel('sunlight');
 
   // 2. Safe op: floor finish
-  await page.locator('#target-picker').selectOption('room:living');
+  await selectTarget('room:living');
   await page.locator('#request').fill('make the floor dark oak');
   await page.locator('#edit-form button[type="submit"]').click();
   await page.locator('#review[open]').waitFor();
@@ -90,7 +98,7 @@ async function runEditorSequence(browser, base, query, smoke) {
 
   if (!smoke) {
     // 3. Safe op: wall color
-    await page.locator('#target-picker').selectOption('room:living');
+    await selectTarget('room:living');
     await page.locator('#request').fill('paint the wall blue');
     await page.locator('#edit-form button[type="submit"]').click();
     await page.locator('#review[open]').waitFor();
@@ -99,7 +107,7 @@ async function runEditorSequence(browser, base, query, smoke) {
     await snapModel('wall');
 
     // 4. Safe op: single furniture item color
-    await page.locator('#target-picker').selectOption('object:main_sofa');
+    await selectTarget('object:main_sofa');
     await page.locator('#request').fill('make it green');
     await page.locator('#edit-form button[type="submit"]').click();
     await page.locator('#review[open]').waitFor();
@@ -109,7 +117,7 @@ async function runEditorSequence(browser, base, query, smoke) {
   }
 
   // 4b. Safe furniture ops: move, (rotate, scale in full), add, (remove in full)
-  await page.locator('#target-picker').selectOption('object:coffee_table');
+  await selectTarget('object:coffee_table');
   await page.locator('#request').fill('move it 0.4m right');
   await page.locator('#edit-form button[type="submit"]').click();
   await page.locator('#review[open]').waitFor();
@@ -118,7 +126,7 @@ async function runEditorSequence(browser, base, query, smoke) {
   await snapModel('furniture_move');
 
   if (!smoke) {
-    await page.locator('#target-picker').selectOption('object:lounge_chair');
+    await selectTarget('object:lounge_chair');
     await page.locator('#request').fill('rotate 45 degrees');
     await page.locator('#edit-form button[type="submit"]').click();
     await page.locator('#review[open]').waitFor();
@@ -126,7 +134,7 @@ async function runEditorSequence(browser, base, query, smoke) {
     await page.locator('#review').waitFor({ state: 'hidden' });
     await snapModel('furniture_rotate');
 
-    await page.locator('#target-picker').selectOption('object:main_sofa');
+    await selectTarget('object:main_sofa');
     await page.locator('#request').fill('make it 20% larger');
     await page.locator('#edit-form button[type="submit"]').click();
     await page.locator('#review[open]').waitFor();
@@ -134,7 +142,7 @@ async function runEditorSequence(browser, base, query, smoke) {
     await page.locator('#review').waitFor({ state: 'hidden' });
     await snapModel('furniture_scale');
 
-    await page.locator('#target-picker').selectOption('room:living');
+    await selectTarget('room:living');
     await page.locator('#request').fill('add a chair here');
     await page.locator('#edit-form button[type="submit"]').click();
     await page.locator('#review[open]').waitFor();
@@ -142,7 +150,7 @@ async function runEditorSequence(browser, base, query, smoke) {
     await page.locator('#review').waitFor({ state: 'hidden' });
     await snapModel('furniture_add');
 
-    await page.locator('#target-picker').selectOption('object:dining_chair_0_a');
+    await selectTarget('object:dining_chair_0_a');
     await page.locator('#request').fill('remove it');
     await page.locator('#edit-form button[type="submit"]').click();
     await page.locator('#review[open]').waitFor();
@@ -152,8 +160,10 @@ async function runEditorSequence(browser, base, query, smoke) {
   }
 
   // 5. Export plan PNG & room view reflecting safe edits
+  await page.locator('#share-export-toggle').click();
   const [planDl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action="plan"]').click()]);
   const planPng = await readFile(await planDl.path());
+  await page.locator('#share-export-toggle').click();
   const [roomDl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action="room"]').click()]);
   const roomPng = await readFile(await roomDl.path());
   assert.equal(roomPng.equals(initialRoom), false, 'Room view export did not reflect safe edits');
@@ -164,6 +174,7 @@ async function runEditorSequence(browser, base, query, smoke) {
 
   if (!smoke) {
     // 7. Safe op: finish preset button (updates rooms, walls, furniture & sun together)
+    await page.locator('[data-rail="finishes"]').click();
     await page.locator('[data-finish="light_stone"]').click();
     await snapModel('finish_preset');
   }
@@ -207,6 +218,7 @@ try {
     const runAdvancedUndoRedo = async query => {
       const p = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
       await p.goto(`${base}/advanced${query}`, { waitUntil: 'networkidle' });
+      await p.locator('#cad-file-toggle').click();
       await p.locator('#btn-new-home').click();
       await p.locator('[data-starter="courtyard"]').click();
       await p.locator('#brief-next').click();
