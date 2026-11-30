@@ -102,7 +102,12 @@ Object.assign(messages,{
  '3D quality':['Качество 3D','3D sifat'],
  'Auto':['Авто','Avto'],
  'High':['Высокое','Yuqori'],
- 'Low':['Низкое','Past']
+ 'Low':['Низкое','Past'],
+ 'Cutaway 3D':['Разрез 3D','3D kesim'],
+ 'Blueprint':['Чертёж','Chizma'],
+ 'Golden hour':['Золотой час','Oltin soat'],
+ 'Drag to orbit':['Вращайте мышью','Aylantirish uchun torting'],
+ 'Replay build':['Повторить сборку','Qurilishni qayta ko‘rish']
 });
 let language:Language='en';try{const saved=localStorage.getItem('nopple_language');if(saved==='ru'||saved==='uz')language=saved;}catch{}
 const measureTerms:Record<string,[string,string]>={"centerline length": ["длина по оси", "o‘q bo‘ylab uzunlik"], "height": ["высота", "balandlik"], "width": ["ширина", "kenglik"], "depth": ["глубина", "chuqurlik"], "thickness": ["толщина", "qalinlik"], "sill above floor": ["подоконник над полом", "tokchaning poldan balandligi"], "from wall start": ["от начала стены", "devor boshidan"], "preceding wall pier": ["предыдущий простенок", "oldingi devor oralig‘i"], "final wall pier": ["конечный простенок", "oxirgi devor oralig‘i"], "floor height": ["высота этажа", "qavat balandligi"], "elevation datum": ["высотная отметка", "sath belgisi"], "X extent (centerlines)": ["габарит X (по осям)", "X gabariti (o‘qlar)"], "Z extent (centerlines)": ["габарит Z (по осям)", "Z gabariti (o‘qlar)"], "ceiling height": ["высота потолка", "shift balandligi"], "polygon area (centerlines)": ["площадь контура (по осям)", "kontur maydoni (o‘qlar)"], "centerlines · meters": ["по осям · метры", "o‘qlar bo‘yicha · metr"]};
