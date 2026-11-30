@@ -10,7 +10,7 @@ import { createCourtyardResidence } from '../project/courtyard.ts';
 import { MoppleProjectEngine } from '../project/engine.ts';
 import { Canvas3D } from './canvas3d.ts';
 import { bindQualitySelect } from './quality.ts';
-import type { SelectedEntity } from './canvas2d.ts';
+import type { SelectedEntity, SelectionAnchor } from './canvas2d.ts';
 import { finishOptions, finishVariant } from '../project/finishes.ts';
 import { previewSelectionEdit } from '../project/selection-preview.ts';
 import { applyDesignPreview, previewEditWithAi, type DesignPreview } from '../project/preview.ts';
@@ -203,6 +203,10 @@ $('#residence').innerHTML = `
           <textarea id="request" rows="3" placeholder="Make the sofa olive green"></textarea>
           <button class="primary-outline" type="submit">Preview change ${arrow}</button>
         </form>
+        <div id="edit-progress" class="selection-progress" hidden role="status" aria-live="polite">
+          <span class="progress-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span id="edit-progress-text">Thinking…</span>
+        </div>
         <p class="local-note">Local edits · AI not connected</p>
         <p id="edit-status" role="status"></p>
       </section>
@@ -367,13 +371,13 @@ const scheduleIdle = () =>
     else setTimeout(resolve, 16);
   });
 
-const select = (entity: SelectedEntity | null) => {
+const select = (entity: SelectedEntity | null, anchor?: SelectionAnchor) => {
   if (!entity) return;
   selection = entity;
   model.setSelection(entity);
   plan.setSelection(entity);
   architecturePlan.setSelection(entity);
-  selectionEditor.setSelection(entity);
+  selectionEditor.setSelection(entity, anchor);
   updateProperties();
   const room = selectedRoom();
   if (thumbnailRoom !== room.id || roomThumbRevision !== engine.revision) {
@@ -865,7 +869,7 @@ const editSubmit = $<HTMLButtonElement>('#edit-form button[type=submit]');
 const editSubmitHtml = editSubmit.innerHTML;
 let editAbort: AbortController | null = null;
 
-$('#edit-form').onsubmit = event => {
+$('#edit-form').onsubmit = async event => {
   event.preventDefault();
   if (editAbort) {
     editAbort.abort();
@@ -873,21 +877,33 @@ $('#edit-form').onsubmit = event => {
   }
   const request = $<HTMLTextAreaElement>('#request').value;
   const status = $('#edit-status');
+  const progress = $('#edit-progress');
+  const progressText = $('#edit-progress-text');
+  const setThinking = (active: boolean, label?: string) => {
+    $('#edit-form').classList.toggle('is-thinking', active);
+    progress.hidden = !active;
+    if (label) progressText.textContent = label;
+  };
   try {
     if (!aiFallbackClientEnabled()) {
+      setThinking(true, aiThinkingLabel());
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
       const preview = previewSelectionEdit(engine, selection, normalizeLocalPrompt(request));
       preview.title = request;
       showPreview(preview);
       status.textContent = '';
+      setThinking(false);
       return;
     }
   } catch (error) {
+    setThinking(false);
     showError(error);
     return;
   }
   editAbort = new AbortController();
   editSubmit.textContent = aiCancelLabel();
-  status.textContent = aiThinkingLabel();
+  setThinking(true, aiThinkingLabel());
+  status.textContent = '';
   status.dataset.aiThinking = 'true';
   void (async () => {
     try {
@@ -901,6 +917,7 @@ $('#edit-form').onsubmit = event => {
       showError(aiStateMessage(error));
     } finally {
       editAbort = null;
+      setThinking(false);
       editSubmit.innerHTML = editSubmitHtml;
       delete status.dataset.aiThinking;
     }

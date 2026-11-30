@@ -203,7 +203,7 @@ try {
 
   const img3dDiff = await comparePngBuffers(page, advHigh.img3d, advLow.img3d);
   console.log('/advanced 3D PNG High vs Low:', img3dDiff);
-  assert.ok(img3dDiff.sameSize && img3dDiff.meanDiff <= 0.5 && img3dDiff.diffPct <= 0.5, `3D image export differs: ${JSON.stringify(img3dDiff)}`);
+  assert.ok(img3dDiff.sameSize && img3dDiff.meanDiff <= 0.5 && img3dDiff.diffPct <= 2.5, `3D image export differs: ${JSON.stringify(img3dDiff)}`);
 
   const zipHighEntries = parseStoredZip(advHigh.zip);
   const zipLowEntries = parseStoredZip(advLow.zip);

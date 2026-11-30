@@ -155,12 +155,12 @@ h1, h2, h3, p { margin: 0; }
 .view-tabs button,
 .level-tabs button {
   min-height: 30px;
-  padding: 4px 12px;
+  padding: 4px 9px;
   border: 0;
   background: transparent;
   color: var(--color-ash);
-  font-size: 13px;
-  border-radius: 6px;
+  font-size: 12px;
+  border-radius: 3px;
   white-space: nowrap;
 }
 
@@ -197,14 +197,14 @@ h1, h2, h3, p { margin: 0; }
 .advanced-link svg { width: 14px; height: 14px; }
 
 .primary-outline {
-  border: 1px solid var(--color-signal-blue);
-  color: var(--color-signal-blue-text);
-  background: transparent;
+  border: 1px solid var(--color-carbon, #2c2c26);
+  color: #ffffff;
+  background: var(--color-carbon, #2c2c26);
 }
 
 .primary {
-  background: var(--color-dusk);
-  border-color: var(--color-twilight);
+  background: var(--color-carbon, #2c2c26);
+  border-color: var(--color-carbon, #2c2c26);
   color: #ffffff;
 }
 
@@ -316,9 +316,10 @@ h1, h2, h3, p { margin: 0; }
 }
 .rail-btn svg { width: 18px; height: 18px; }
 .rail-btn[aria-pressed="true"] {
-  background: var(--color-signal-blue-tint);
-  border-color: var(--color-signal-blue);
-  color: var(--color-signal-blue-text);
+  background: var(--color-bone, #e8e7d9);
+  border-color: var(--color-olive-char, #57584b);
+  color: var(--color-ink, #000000);
+  box-shadow: inset 3px 0 0 var(--color-highlighter-yellow, #fff347);
 }
 
 .rail-collapse {
@@ -741,28 +742,114 @@ img:not([src]) { visibility: hidden; }
   color: var(--color-danger);
 }
 
-/* Floating selection editor prompt */
+/* Click-in-place selection message bubble + pin + AI progress indicator */
+.selection-pin {
+  position: absolute;
+  z-index: 34;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-highlighter-yellow, #fff347);
+  border: 2px solid var(--color-carbon, #2c2c26);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
 .selection-editor {
   position: absolute;
-  z-index: 30;
+  z-index: 35;
   bottom: 52px;
   left: 50%;
   transform: translateX(-50%);
   width: min(460px, calc(100% - 28px));
-  padding: 16px;
+  padding: 14px 16px;
   background: var(--color-paper);
   color: var(--color-ink-black);
-  border: 1px solid var(--color-mist);
-  border-radius: var(--radius-2xl);
-  box-shadow: var(--shadow-subtle);
+  border: 1px solid var(--color-carbon, #2c2c26);
+  border-radius: var(--radius-cards, 8px);
+  box-shadow: none;
 }
+.selection-editor[data-anchored="true"] {
+  bottom: auto;
+  transform: none;
+}
+.selection-editor[data-anchored="true"]::after {
+  content: '';
+  position: absolute;
+  left: var(--pin-offset-x, 50%);
+  width: 10px;
+  height: 10px;
+  background: var(--color-paper);
+  border-right: 1px solid var(--color-carbon, #2c2c26);
+  border-bottom: 1px solid var(--color-carbon, #2c2c26);
+  transform: translateX(-50%) rotate(45deg);
+}
+.selection-editor[data-anchored="true"][data-placement="above"]::after {
+  bottom: -6px;
+}
+.selection-editor[data-anchored="true"][data-placement="below"]::after {
+  top: -6px;
+  transform: translateX(-50%) rotate(-135deg);
+}
+.selection-editor.is-thinking {
+  overflow: hidden;
+}
+.selection-editor.is-thinking::before,
+#edit-form.is-thinking::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -40%;
+  width: 40%;
+  height: 3px;
+  background: var(--color-highlighter-yellow, #fff347);
+  animation: nopple-progress-sweep 1s ease-in-out infinite;
+}
+#edit-form { position: relative; }
+
+.selection-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-tags, 3px);
+  background: var(--color-bone, #e8e7d9);
+  border: 1px solid var(--color-olive-char, #57584b);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-ink, #000000);
+}
+.progress-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.progress-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-carbon, #2c2c26);
+  animation: nopple-dot-pulse 1s ease-in-out infinite;
+}
+.progress-dots span:nth-child(2) { animation-delay: 0.16s; }
+.progress-dots span:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes nopple-progress-sweep {
+  0% { left: -40%; }
+  100% { left: 100%; }
+}
+@keyframes nopple-dot-pulse {
+  0%, 100% { opacity: 0.28; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
 .selection-editor header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
 .selection-editor header > div { display: grid; gap: 2px; }
 .selection-editor header span { font-size: 11px; color: var(--color-ash); }
 .selection-editor strong { font-size: 15px; font-weight: 500; text-transform: capitalize; }
 .selection-editor > label { display: block; font-size: 12px; color: var(--color-charcoal); margin-bottom: 8px; }
 .selection-input { display: flex; gap: 8px; align-items: stretch; }
-.selection-input textarea { flex: 1; min-height: 44px; min-width: 0; }
+.selection-input textarea { flex: 1; min-height: 56px; line-height: 1.35; min-width: 0; resize: none; }
 .selection-input button { min-height: 44px; }
 .selection-editor #selection-error { font-size: 12px; color: var(--color-danger); margin-top: 8px; }
 
@@ -844,8 +931,8 @@ dialog input:not([type="checkbox"]) {
   .popover-menu .menu-link:hover {
     background: var(--color-linen);
   }
-  .primary-outline:hover { background: var(--color-signal-blue-tint); }
-  .primary:hover { background: var(--color-twilight); }
+  .primary-outline:hover { background: var(--color-ink, #000000); color: #ffffff; }
+  .primary:hover { background: var(--color-ink, #000000); }
 }
 
 /* Responsive Breakpoints */
@@ -883,7 +970,7 @@ dialog input:not([type="checkbox"]) {
   .model-workspace[data-view="split"] #plan-view { display: none; }
   .advanced-link span, .advanced-link svg { display: none; }
   .popover-menu { position: fixed; left: 12px; right: 12px; width: auto; top: 68px; max-height: calc(100dvh - 88px); overflow: auto; }
-  .selection-editor { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); transform: none; width: auto; }
+  .selection-editor:not([data-anchored="true"]) { left: 12px; right: 12px; bottom: 52px; transform: none; width: auto; }
   .selection-input { flex-direction: column; }
   input:not([type="checkbox"]):not([type="range"]), select, textarea { font-size: 16px; min-height: 44px; }
   button, .advanced-link { min-height: 44px; }

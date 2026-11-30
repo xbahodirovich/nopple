@@ -18,13 +18,13 @@ try {
   assert.ok(await page.locator('#measurement-rows tr').count() > 70);
   await page.locator('#measurement-filter').fill('room_that_does_not_exist');
   assert.match(await page.locator('#measurement-rows').textContent(), /No matching/);
-  await page.locator('#measurement-filter').fill('Kitchen ·');
+  await page.locator('#measurement-filter').fill('Living room ·');
   assert.ok(await page.locator('#measurement-rows tr').count() >= 4);
-  await page.getByRole('button', { name: 'Kitchen · X extent (centerlines)', exact: true }).click();
-  assert.equal(await page.locator('#prop-room-name').inputValue(), 'Kitchen');
+  await page.getByRole('button', { name: 'Living room · X extent (centerlines)', exact: true }).click();
+  assert.equal(await page.locator('#prop-room-name').inputValue(), 'Living room');
   const downloaded = page.waitForEvent('download'); await page.locator('#measurement-export').click();
   const csv = await readFile(await (await downloaded).path(), 'utf8');
-  assert.match(csv, /Kitchen/); assert.match(csv, /24.400000,m²/);
+  assert.match(csv, /Living room/); assert.match(csv, /87\.382697,m²/);
   await mkdir('.impeccable/review', { recursive: true });
   await page.screenshot({ path: '.impeccable/review/architecture-desktop.png' });
   await page.locator('.measurement-schedule summary').click();

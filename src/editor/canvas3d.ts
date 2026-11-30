@@ -11,7 +11,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import type { CommitMeta, MoppleProjectEngine } from '../project/engine.ts';
 import { distance, roomPolygon } from '../project/geometry.ts';
 import type { MoppleInteriorObject, MoppleMaterial, MoppleProject } from '../project/schema.ts';
-import type { SelectedEntity } from './canvas2d.ts';
+import type { SelectedEntity, SelectionAnchor } from './canvas2d.ts';
 import { createFurnitureMesh, getFurnitureFootprint } from './furniture.ts';
 import { ArchitecturalSkyDome } from './sky.ts';
 import { DEFAULT_SUN, manualSolarPosition, Heliodon3D, calculateSolarPosition, type SolarPosition } from './solar.ts';
@@ -33,7 +33,7 @@ const FORCE_FULL_REBUILD = import.meta.env.DEV && typeof location !== 'undefined
 export interface Canvas3DOptions {
   engine: MoppleProjectEngine;
   readOnly?: boolean;
-  onSelect?: (entity: SelectedEntity | null) => void;
+  onSelect?: (entity: SelectedEntity | null, anchor?: SelectionAnchor) => void;
   onError?: (error: unknown) => void;
 }
 
@@ -44,7 +44,9 @@ export class Canvas3D {
   private container: HTMLElement;
   private engine: MoppleProjectEngine;
   private project: MoppleProject;
-  private onSelect?: (entity: SelectedEntity | null) => void;
+  private onSelect?: (entity: SelectedEntity | null, anchor?: SelectionAnchor) => void;
+  private clickDownPos = { x: 0, y: 0 };
+  private clickObjectPending = false;
 
   private renderer: THREE.WebGLRenderer;
   private composer: EffectComposer;
@@ -170,7 +172,7 @@ export class Canvas3D {
     // Renderer
     this.renderer = new THREE.WebGLRenderer({ antialias: initialQuality.tier === 'high', alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, initialQuality.maxPixelRatio));
-    this.renderer.setClearColor(0xf2f4f0, 1);
+    this.renderer.setClearColor(0xf6f6f4, 1);
     this.renderer.localClippingEnabled=true;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -488,6 +490,8 @@ export class Canvas3D {
 
       // Left click
       if (e.button === 0) {
+        this.clickDownPos = { x: e.clientX, y: e.clientY };
+        this.clickObjectPending = false;
         this.raycaster.setFromCamera(this.mouse, this.camera);
         const intersects = this.raycaster.intersectObjects(this.furnitureGroup.children, true).filter(hit => this.isVisible(hit.object));
 
@@ -501,6 +505,7 @@ export class Canvas3D {
 
           if (obj) {
             this.selected = { type: 'object', id: obj.id };
+            this.clickObjectPending = true;
             this.onSelect?.(this.selected);
             this.updateSelectionVisuals();
 
@@ -518,12 +523,12 @@ export class Canvas3D {
           }
         }
 
-        // Check if wall clicked
+        // Check if wall or room clicked
         const wallIntersects = this.raycaster.intersectObjects(this.buildingGroup.children, true);
         const wallHit = wallIntersects.find(i => (i.object.userData?.wallId || i.object.userData?.roomId) && this.isVisible(i.object));
         if (wallHit) {
           this.selected = wallHit.object.userData.wallId ? {type:'wall',id:wallHit.object.userData.wallId} : {type:'room',id:wallHit.object.userData.roomId};
-          this.onSelect?.(this.selected);
+          this.onSelect?.(this.selected, { clientX: e.clientX, clientY: e.clientY });
           this.updateSelectionVisuals();
           return;
         }
@@ -613,6 +618,12 @@ export class Canvas3D {
           this.project = this.engine.getSnapshot(); this.rebuildScene(); this.onError(err);
         }
       }
+
+      if (this.clickObjectPending && this.selected?.type === 'object') {
+        const moved = Math.hypot(e.clientX - this.clickDownPos.x, e.clientY - this.clickDownPos.y);
+        if (moved < 6) this.onSelect?.(this.selected, { clientX: e.clientX, clientY: e.clientY });
+      }
+      this.clickObjectPending = false;
 
       this.isOrbiting = false;
       this.isPanning = false;
@@ -888,7 +899,7 @@ export class Canvas3D {
           Math.hypot(footprint.width, footprint.depth) * 0.55,
           32
         );
-        const ringMat = new THREE.MeshBasicMaterial({ color: 0x41a1cf, side: THREE.DoubleSide });
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x2c2c26, side: THREE.DoubleSide });
         const ring = new THREE.Mesh(ringGeo, ringMat);
         ring.rotation.x = -Math.PI / 2;
         ring.position.set(obj.position.x, obj.position.y + 0.02, obj.position.z);

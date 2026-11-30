@@ -12,7 +12,7 @@ import { errorMessage, labelControls, reportEditorError } from './ui.ts';
 import '../design-v2-tokens.css';
 import './editor.css';
 import './studio.css';
-import example from '../../examples/modern-house.mopple?raw';
+import { createCourtyardResidence } from '../project/courtyard.ts';
 import { downloadMoppleFile, importMoppleFile } from '../project/files.ts';
 import { MoppleProjectEngine } from '../project/engine.ts';
 import { roomPolygon } from '../project/geometry.ts';
@@ -20,7 +20,7 @@ import type { MoppleInteriorObject } from '../project/schema.ts';
 import { parseProject } from '../project/validation.ts';
 import { isHouseRequest, getStoredModel, setStoredModel, aiFallbackClientEnabled } from './ai.ts';
 import { aiStateMessage, aiThinkingLabel, aiCancelLabel, aiNoticeText } from './ai-status.ts';
-import { Canvas2D, type SelectedEntity } from './canvas2d.ts';
+import { Canvas2D, type SelectedEntity, type SelectionAnchor } from './canvas2d.ts';
 import { createArchitectureControls } from './architecture.ts';
 import { Canvas3D } from './canvas3d.ts';
 import { bindQualitySelect } from './quality.ts';
@@ -47,7 +47,7 @@ function initializeEngine(): MoppleProjectEngine {
       console.warn('Failed to parse autosaved project, falling back to default example:', err);
     }
   }
-  return new MoppleProjectEngine(parseProject(example));
+  return new MoppleProjectEngine(createCourtyardResidence());
 }
 
 export function initEditor() {
@@ -96,7 +96,7 @@ export function initEditor() {
 
   const canvas2d = new Canvas2D(pane2D, {
     engine,
-    onSelect: (entity) => handleSelect(entity),
+    onSelect: (entity, anchor) => handleSelect(entity, anchor),
     onCursorMove: (coords) => {
       if (coordsEl) coordsEl.textContent = coords ? `X: ${coords.x.toFixed(2)} m · Z: ${coords.z.toFixed(2)} m` : 'X: — · Z: —';
     },
@@ -175,7 +175,7 @@ export function initEditor() {
   });
 
   let canvas3d: Canvas3D | undefined;
-  try { canvas3d = new Canvas3D(pane3D, { engine, onSelect: entity => handleSelect(entity), onError: reportEditorError }); }
+  try { canvas3d = new Canvas3D(pane3D, { engine, onSelect: (entity, anchor) => handleSelect(entity, anchor), onError: reportEditorError }); }
   catch { pane3D.textContent = '3D is unavailable in this browser. You can continue editing in 2D.'; showStatus('WebGL is unavailable; 2D editing is still available.', 'error'); }
 
   canvas3d?.setViewPreset('cutaway');
@@ -228,13 +228,13 @@ export function initEditor() {
   });
 
   // Synchronized Selection Handler
-  function handleSelect(entity: SelectedEntity | null) {
+  function handleSelect(entity: SelectedEntity | null, anchor?: SelectionAnchor) {
     selectedEntity = entity;
     canvas2d.setSelection(entity);
     canvas3d?.setSelection(entity);
     layersPanel.setSelection(entity);
     propertyPanel.setSelection(entity);
-    selectionEditor.setSelection(entity);
+    selectionEditor.setSelection(entity, anchor);
   }
 
   // Add Furniture Helper
@@ -467,16 +467,19 @@ export function initEditor() {
   }
   let aiBusy = false;
   let aiAbort: AbortController | null = null;
+  const aiBar = document.querySelector<HTMLElement>('.ai-floating-bar');
   async function runAiPrompt(promptText: string) {
     if (aiBusy) return;
     const text = promptText.trim();
     if (!text) { showStatus('Enter a house description or a change to make.', 'error'); aiInput.focus(); return; }
     if (isHouseRequest(text)) { houseBrief.open(text); return; }
     aiBusy = true;
+    aiBar?.classList.add('is-thinking');
     aiSubmit.disabled = !hostedAi;
     if (hostedAi) aiSubmit.textContent = aiCancelLabel();
     document.querySelectorAll<HTMLButtonElement>('.ai-chip').forEach(b => b.disabled = true);
-    showStatus(hostedAi ? aiThinkingLabel() : 'Preparing a local preview…', 'loading');
+    showStatus(aiThinkingLabel(), 'loading');
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     try {
       const preview = hostedAi
         ? await previewEditWithAi(engine, text, selectedEntity ?? undefined, { signal: (aiAbort = new AbortController()).signal })
@@ -489,6 +492,7 @@ export function initEditor() {
     }
     finally {
       aiBusy = false; aiAbort = null;
+      aiBar?.classList.remove('is-thinking');
       aiSubmit.disabled = false; aiSubmit.textContent = 'Preview';
       document.querySelectorAll<HTMLButtonElement>('.ai-chip').forEach(b => b.disabled = false); syncRenderPlan();
     }

@@ -19,7 +19,8 @@ try{
  await page.locator('#review[open]').waitFor();await page.locator('#apply').click();
  await page.waitForFunction(()=>localStorage.getItem('mopple_courtyard_studio_v1'),{},{timeout:30000});
  assert.equal(await page.locator('#undo').isEnabled(),true);await page.locator('#undo').click();
- await page.locator('#selection-close').click();await page.locator('button[data-view=model]').click();await page.locator('[data-floor="upper"]').click();await page.locator('[data-floor=""]').click();
+ if(await page.locator('#selection-close').isVisible())await page.locator('#selection-close').click();
+ await page.locator('button[data-view=model]').click();await page.locator('[data-floor="upper"]').click();await page.locator('[data-floor=""]').click();
  assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('mopple_homes_v1')??'[]').length>0));await page.locator('#share-export-toggle').click();const download=page.waitForEvent('download');await page.locator('[data-action="project"]').first().click();assert.equal((await download).suggestedFilename(),'courtyard-home.mopple');
  await page.setViewportSize({width:390,height:844});
  await page.waitForTimeout(1500);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

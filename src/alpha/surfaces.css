@@ -34,33 +34,34 @@ body.product-page {
 .product-page .btn {
   min-height: 44px;
   white-space: nowrap;
-  border-radius: var(--v2-radius-sm, 4px);
+  border-radius: var(--radius-buttons, 3px);
   box-shadow: none;
   background: transparent;
-  transition: border-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    background-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  transition: border-color 140ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 140ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 140ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .product-page .btn-primary {
-  border: 1px solid var(--v2-signal, #41a1cf);
-  color: var(--v2-signal-text, #0e6f9e);
-  background: transparent;
+  border: 1px solid var(--color-carbon, #2c2c26);
+  color: #ffffff;
+  background: var(--color-carbon, #2c2c26);
 }
 
 .product-page .btn-primary:hover {
-  background: var(--v2-signal-tint, rgba(65, 161, 207, 0.08));
+  background: var(--color-ink, #000000);
+  border-color: var(--color-ink, #000000);
 }
 
 .product-page .btn-secondary {
-  border: 1px solid var(--v2-mist, #dee2de);
-  color: var(--v2-twilight, #282834);
-  background: var(--v2-paper, #ffffff);
+  border: 1px solid var(--color-ash-line, #d0d0c8);
+  color: var(--color-ink, #000000);
+  background: var(--color-paper, #ffffff);
 }
 
 .product-page .btn-secondary:hover {
-  border-color: var(--v2-twilight, #282834);
-  background: var(--v2-linen, #f9faf7);
+  border-color: var(--color-ink, #000000);
+  background: var(--color-bone, #e8e7d9);
 }
 
 .product-header {

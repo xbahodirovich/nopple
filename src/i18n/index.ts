@@ -154,7 +154,21 @@ Object.assign(messages,{
  'Gallery':['Галерея','Galereya'],
  'Brief':['Бриф','Brif'],
  'The CAD workstation works best on a larger screen.':['САПР-станция удобнее всего на большом экране.','SAPR ish stansiyasi katta ekranda qulayroq ishlaydi.'],
- 'METERS':['МЕТРЫ','METR']
+ 'METERS':['МЕТРЫ','METR'],
+ 'From plan to presentation.':['От плана до презентации.','Rejadan taqdimotgacha.'],
+ 'Simple to browse. Precision to draft.':['Простота обзора. Точность чертежа.','Ko‘rishda sodda. Chizmada aniq.'],
+ 'Both /editor and /advanced open the exact same Courtyard Residence so you can switch workspaces mid-project.':['Оба режима открывают один и тот же проект дома, чтобы вы могли свободно переключаться по ходу работы.','Har ikki muharrir aynan bir xil hovlili uy loyihasini ochadi.'],
+ 'Clean 4-tab icon rail, catalog click-to-drop, tactile finish comparisons, and click-anywhere 3D prompt bubbles.':['Лаконичная панель с 4 вкладками, каталог мебели и правки по клику в 3D.','4 bo‘limli ixcham panel, mebel katalogi va 3Dda bosib tahrirlash.'],
+ 'Try a change in Editor →':['Попробовать в редакторе →','Tahrirchida sinash →'],
+ 'Inspect Pro CAD →':['Открыть Pro САПР →','Pro SAPRni ko‘rish →'],
+ 'Open the architectural plan →':['Открыть архитектурный план →','Arxitektura rejasini ochish →'],
+ 'Architectural Plan':['Архитектурный план','Arxitektura rejasi'],
+ 'Furnished 3D':['Мебель в 3D','Jihozlangan 3D'],
+ 'Material Studies':['Подбор отделки','Materiallar'],
+ 'My Homes':['Мои дома','Uylarim'],
+ 'Skip intro':['Пропустить','O‘tkazib yuborish'],
+ 'Replay intro':['Повторить интро','Kirishni qayta ko‘rish'],
+ 'Replay build':['Повторить сборку','Qurilishni qayta ko‘rish']
 });
 let language:Language='en';try{const saved=localStorage.getItem('nopple_language');if(saved==='ru'||saved==='uz')language=saved;}catch{}
 const measureTerms:Record<string,[string,string]>={"centerline length": ["длина по оси", "o‘q bo‘ylab uzunlik"], "height": ["высота", "balandlik"], "width": ["ширина", "kenglik"], "depth": ["глубина", "chuqurlik"], "thickness": ["толщина", "qalinlik"], "sill above floor": ["подоконник над полом", "tokchaning poldan balandligi"], "from wall start": ["от начала стены", "devor boshidan"], "preceding wall pier": ["предыдущий простенок", "oldingi devor oralig‘i"], "final wall pier": ["конечный простенок", "oxirgi devor oralig‘i"], "floor height": ["высота этажа", "qavat balandligi"], "elevation datum": ["высотная отметка", "sath belgisi"], "X extent (centerlines)": ["габарит X (по осям)", "X gabariti (o‘qlar)"], "Z extent (centerlines)": ["габарит Z (по осям)", "Z gabariti (o‘qlar)"], "ceiling height": ["высота потолка", "shift balandligi"], "polygon area (centerlines)": ["площадь контура (по осям)", "kontur maydoni (o‘qlar)"], "centerlines · meters": ["по осям · метры", "o‘qlar bo‘yicha · metr"]};

@@ -345,9 +345,9 @@ export function drawFurniture2D(
   ctx.rotate(-obj.rotation.y); // Canvas rotation
 
   // Object boundary fill
-  ctx.fillStyle = isSelected ? 'rgba(65, 161, 207, 0.22)' : 'rgba(249, 250, 247, 0.92)';
-  ctx.strokeStyle = isSelected ? '#41a1cf' : '#282834';
-  ctx.lineWidth = isSelected ? 0.04 : 0.022;
+  ctx.fillStyle = isSelected ? 'rgba(232, 231, 217, 0.96)' : 'rgba(255, 255, 255, 0.92)';
+  ctx.strokeStyle = isSelected ? '#000000' : '#57584b';
+  ctx.lineWidth = isSelected ? 0.045 : 0.022;
 
   // Rounded rectangle
   const r = Math.min(0.1, hw, hd);

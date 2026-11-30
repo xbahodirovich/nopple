@@ -20,10 +20,12 @@ try {
     if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
   });
 
-  // 1. Landing page + Three.js interactive architectural maquette
+  // 1. Permanent Dots & Lines 3D House + Building Sequence on Landing Page
   await page.goto(base, { waitUntil: 'networkidle' });
   const canvasBox = await page.locator('#landing-3d-canvas').boundingBox();
   assert.ok(canvasBox && canvasBox.width > 300 && canvasBox.height > 250, 'Landing 3D canvas has non-zero layout bounds');
+  assert.ok((await page.locator('.hero-char').count()) > 5, 'Hero headline splits into characters cleanly');
+  await page.waitForTimeout(2600);
   for (const mode of ['blueprint', 'golden', 'cutaway']) {
     await page.locator(`[data-landing-mode="${mode}"]`).click();
     assert.equal(await page.locator(`[data-landing-mode="${mode}"]`).getAttribute('aria-pressed'), 'true');
@@ -38,9 +40,20 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'Landing 390px horizontal overflow');
   await page.setViewportSize({ width: 1440, height: 1000 });
 
-  // 2. Planner 5D Simple Editor (/editor)
+  // 2. Planner 5D Simple Editor (/editor) + click-in-place 3D message bubble
   await page.goto(`${base}/editor`, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => document.querySelectorAll('.loaded').length === 4, {}, { timeout: 120000 });
+  const modelBox = await page.locator('#model-view canvas').boundingBox();
+  assert.ok(modelBox && modelBox.width > 200 && modelBox.height > 200);
+  // Click directly on the 3D residence to trigger anchored click-in-place message popover
+  await page.mouse.click(modelBox.x + modelBox.width * 0.5, modelBox.y + modelBox.height * 0.52);
+  await page.locator('.selection-editor[data-anchored="true"]').waitFor();
+  assert.equal(await page.locator('.selection-pin:not([hidden])').count(), 1);
+  await page.screenshot({ path: '.impeccable/review/v2/editor-anchored-3d.png', fullPage: false });
+  await page.locator('#selection-request').fill('make the floor oak');
+  await page.locator('#selection-request').press('Enter');
+  await page.locator('#review[open]').waitFor();
+  await page.locator('#discard').click();
   await page.locator('[data-catalog-add="sofa"]').click();
   await page.locator('#quick-object-actions:not([hidden])').waitFor();
   await page.locator('#quick-rotate-45').click();
@@ -60,8 +73,10 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'Editor 390px horizontal overflow');
   await page.setViewportSize({ width: 1440, height: 1000 });
 
-  // 3. Pro CAD Studio (/advanced) — CAD Ruler, Snap & DXF export
-  await page.goto(`${base}/advanced?source=courtyard`, { waitUntil: 'networkidle' });
+  // 3. Pro CAD Studio (/advanced) — Default Courtyard House = exact match with Editor, plus CAD Ruler, Snap & DXF export
+  await page.goto(`${base}/advanced`, { waitUntil: 'networkidle' });
+  assert.equal(await page.locator('#project-title').inputValue(), 'Your home');
+  assert.equal(await page.locator('.layer-item[data-type="room"]').count(), 13);
   await page.locator('#pane-2d canvas').waitFor();
   await page.locator('#pane-3d canvas').waitFor();
 
@@ -117,6 +132,8 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(shareUrl, { waitUntil: 'networkidle' });
   await page.locator('canvas').waitFor();
+  await page.waitForTimeout(300);
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.screenshot({ path: '.impeccable/review/v2/share-desktop.png', fullPage: true });
 
   assert.deepEqual(errors, []);

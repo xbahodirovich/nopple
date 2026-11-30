@@ -19,7 +19,7 @@ try {
   });
   await page.goto(`http://127.0.0.1:${port}/advanced`, { waitUntil: 'networkidle' });
   assert.equal(await page.locator('canvas').count(), 2);
-  assert.equal(await page.locator('.layer-item[data-type="room"]').count(), 4);
+  assert.equal(await page.locator('.layer-item[data-type="room"]').count(), 13);
   // Hosted AI fails closed: without a configured server the endpoint is 503 and explains why.
   const hosted = await page.evaluate(async () => {
     const response = await fetch('/api/ai/operations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
@@ -29,17 +29,17 @@ try {
   assert.match(String(hosted.error), /disabled|unavailable/i, 'the 503 explains that hosted AI is off');
 
   // Scale is committed, restored by undo, and remains visible after selection changes.
-  await page.locator('.layer-item[data-id="object_sofa"]').click();
+  await page.locator('.layer-item[data-id="main_sofa"]').click();
   await page.locator('#prop-scale-x').fill('2'); await page.locator('#prop-scale-x').press('Tab');
   await page.locator('.layer-item[data-type="room"]').first().click();
-  await page.locator('.layer-item[data-id="object_sofa"]').click();
+  await page.locator('.layer-item[data-id="main_sofa"]').click();
   assert.equal(await page.locator('#prop-scale-x').inputValue(), '2');
   await page.locator('#project-title').fill('Renamed home'); await page.locator('#project-title').press('Tab');
   await page.locator('#btn-undo').click();
-  assert.equal(await page.locator('#project-title').inputValue(), 'Modern House');
+  assert.equal(await page.locator('#project-title').inputValue(), 'Your home');
   assert.equal(await page.locator('#btn-undo').isEnabled(), true);
   await page.locator('#btn-undo').click();
-  await page.locator('.layer-item[data-id="object_sofa"]').click();
+  await page.locator('.layer-item[data-id="main_sofa"]').click();
   assert.equal(await page.locator('#prop-scale-x').inputValue(), '1');
   await page.keyboard.press('Escape');
 
@@ -51,14 +51,17 @@ try {
     await page.locator('#change-apply').click();
     await page.locator('#ai-status.success').waitFor();
   }
+  await page.locator('.layer-item[data-id="main_sofa"]').click();
+  await page.locator('#selection-close').click();
+  const initialObjects = await page.locator('.layer-item[data-type="object"]').count();
   await prompt('move the sofa 1m left');
-  assert.equal(await page.locator('.layer-item[data-type="object"]').count(), 6);
-  await prompt('add a chair to the bedroom');
-  assert.equal(await page.locator('.layer-item[data-type="object"]').count(), 7);
+  assert.equal(await page.locator('.layer-item[data-type="object"]').count(), initialObjects);
+  await prompt('add a chair to primary bedroom');
+  assert.equal(await page.locator('.layer-item[data-type="object"]').count(), initialObjects + 1);
   await page.locator('#ai-prompt-input').fill('create a modern 150m² house with 3 bedrooms and 2 bathrooms');
   await page.locator('#btn-ai-submit').click();
   await page.locator('.brief-dialog[open]').waitFor();
-  assert.equal(await page.locator('.layer-item[data-type="room"]').count(), 4, 'brief does not create geometry');
+  assert.equal(await page.locator('.layer-item[data-type="room"]').count(), 13, 'brief does not create geometry');
   for (const key of ['style', 'site', 'household', 'spaces', 'materials', 'budget', 'lighting', 'interiorViews']) {
     await page.locator(`#brief-${key}`).fill(key === 'spaces' ? 'Office, courtyard, and a reading room' : 'No preference');
   }

@@ -213,9 +213,10 @@ input, textarea { caret-color: var(--color-ink-black); }
 .cad-rail-btn:hover { background: var(--color-linen); color: var(--color-ink-black); }
 .cad-rail-btn[aria-pressed="true"],
 .cad-rail-btn.active {
-  background: var(--color-signal-blue-tint);
-  border-color: var(--color-signal-blue);
-  color: var(--color-signal-blue-text);
+  background: var(--color-bone, #e8e7d9);
+  border-color: var(--color-olive-char, #57584b);
+  color: var(--color-ink, #000000);
+  box-shadow: inset 3px 0 0 var(--color-highlighter-yellow, #fff347);
 }
 
 .cad-rail-sep {
@@ -477,21 +478,104 @@ input, textarea { caret-color: var(--color-ink-black); }
   font-weight: 500;
 }
 
-/* Selection floating prompt inside CAD workspace */
+/* Click-in-place selection message bubble + pin + AI progress inside CAD workspace */
+.selection-pin {
+  position: absolute;
+  z-index: 94;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-highlighter-yellow, #fff347);
+  border: 2px solid var(--color-carbon, #2c2c26);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
 .selection-editor {
   position: absolute;
-  z-index: 90;
+  z-index: 95;
   bottom: 42px;
   left: 50%;
   transform: translateX(-50%);
   width: min(460px, calc(100% - 32px));
-  padding: 16px;
-  border: 1px solid var(--color-mist);
-  border-radius: var(--radius-2xl);
+  padding: 14px 16px;
+  border: 1px solid var(--color-carbon, #2c2c26);
+  border-radius: var(--radius-cards, 8px);
   background: var(--color-paper);
   color: var(--color-ink-black);
-  box-shadow: var(--shadow-subtle);
+  box-shadow: none;
 }
+.selection-editor[data-anchored="true"] {
+  bottom: auto;
+  transform: none;
+}
+.selection-editor[data-anchored="true"]::after {
+  content: '';
+  position: absolute;
+  left: var(--pin-offset-x, 50%);
+  width: 10px;
+  height: 10px;
+  background: var(--color-paper);
+  border-right: 1px solid var(--color-carbon, #2c2c26);
+  border-bottom: 1px solid var(--color-carbon, #2c2c26);
+  transform: translateX(-50%) rotate(45deg);
+}
+.selection-editor[data-anchored="true"][data-placement="above"]::after {
+  bottom: -6px;
+}
+.selection-editor[data-anchored="true"][data-placement="below"]::after {
+  top: -6px;
+  transform: translateX(-50%) rotate(-135deg);
+}
+.selection-editor.is-thinking,
+.ai-floating-bar.is-thinking {
+  position: relative;
+  overflow: hidden;
+}
+.selection-editor.is-thinking { position: absolute; }
+.selection-editor.is-thinking::before,
+.ai-floating-bar.is-thinking::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -40%;
+  width: 40%;
+  height: 3px;
+  background: var(--color-highlighter-yellow, #fff347);
+  animation: cad-progress-sweep 1s ease-in-out infinite;
+}
+.selection-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-tags, 3px);
+  background: var(--color-bone, #e8e7d9);
+  border: 1px solid var(--color-olive-char, #57584b);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-ink, #000000);
+}
+.progress-dots { display: inline-flex; gap: 3px; }
+.progress-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-carbon, #2c2c26);
+  animation: cad-dot-pulse 1s ease-in-out infinite;
+}
+.progress-dots span:nth-child(2) { animation-delay: 0.16s; }
+.progress-dots span:nth-child(3) { animation-delay: 0.32s; }
+@keyframes cad-progress-sweep {
+  0% { left: -40%; }
+  100% { left: 100%; }
+}
+@keyframes cad-dot-pulse {
+  0%, 100% { opacity: 0.28; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
 .selection-editor header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .selection-editor header > div { display: grid; gap: 2px; }
 .selection-editor header span { color: var(--color-ash); font-size: 11px; }
@@ -500,6 +584,9 @@ input, textarea { caret-color: var(--color-ink-black); }
 .selection-input textarea {
   flex: 1;
   min-width: 0;
+  min-height: 56px;
+  line-height: 1.35;
+  resize: none;
   padding: 8px 10px;
   border: 0;
   border-bottom: 1px solid var(--color-charcoal);
@@ -617,9 +704,9 @@ input, textarea { caret-color: var(--color-ink-black); }
   .cad-panes { flex-direction: column; }
   .cad-statusbar { gap: 10px; overflow-x: auto; }
   .compare-options, .change-comparison, .delivery-layout { grid-template-columns: 1fr; }
-  .architecture-controls { top: 64px; left: 8px; right: 8px; max-width: calc(100% - 16px); }
+  .architecture-controls { top: 64px; left: 8px; right: 8px; max-width: calc(100% - 16px); z-index: 96; }
   .architecture-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
   .architecture-toolbar .dimension-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .selection-editor { bottom: 118px; padding: 12px; }
+  .selection-editor:not([data-anchored="true"]) { bottom: 108px; padding: 10px 12px; }
   .selection-input { flex-direction: column; }
 }
