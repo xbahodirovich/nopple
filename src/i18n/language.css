@@ -9,30 +9,31 @@
 }
 
 .language-control select {
-  font: 500 13px var(--font-sans, 'Inter Variable', 'Inter', sans-serif);
-  color: var(--v2-twilight, #282834);
-  background: var(--v2-paper, #ffffff);
-  border: 1px solid var(--v2-mist, #dee2de);
-  border-radius: var(--v2-radius-sm, 4px);
-  padding: 8px 10px;
-  min-height: 44px;
-  min-width: 104px;
+  font: 500 13px var(--font-mono, 'IBM Plex Mono', monospace);
+  line-height: 1.2;
+  color: var(--color-ink, #000000);
+  background: var(--color-paper, #ffffff);
+  border: 1px solid var(--color-ash-line, #d0d0c8);
+  border-radius: var(--radius-buttons, 3px);
+  padding: 8px 12px 8px 14px;
+  min-height: 40px;
+  min-width: 0;
   max-width: 152px;
   cursor: pointer;
   text-align: start;
-  transition: border-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    background-color 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  transition: border-color 140ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 140ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .language-control option {
-  background: var(--v2-paper, #ffffff);
-  color: var(--v2-ink, #171717);
-  padding: 12px;
+  background: var(--color-paper, #ffffff);
+  color: var(--color-ink, #000000);
+  padding: 10px 12px;
   font: inherit;
 }
 
 .language-control select:focus-visible {
-  outline: 2px solid var(--v2-signal, #41a1cf);
+  outline: 2px solid var(--color-carbon, #2c2c26);
   outline-offset: 2px;
 }
 
@@ -41,35 +42,41 @@
   .language-control select::picker(select) {
     appearance: base-select;
   }
+  .language-control select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
   .language-control select::picker(select) {
-    background: var(--v2-paper, #ffffff);
-    color: var(--v2-ink, #171717);
-    border: 1px solid var(--v2-mist, #dee2de);
-    border-radius: var(--v2-radius-md, 10px);
+    background: var(--color-paper, #ffffff);
+    color: var(--color-ink, #000000);
+    border: 1px solid var(--color-ash-line, #d0d0c8);
+    border-radius: var(--radius-cards, 8px);
     padding: 6px;
     margin-top: 6px;
     min-width: 168px;
-    box-shadow: var(--v2-shadow-md, 0 4px 16px rgba(40, 40, 52, 0.08));
+    box-shadow: none;
   }
   .language-control option {
-    border-radius: 6px;
+    border-radius: 3px;
     min-height: 44px;
     gap: 12px;
   }
   .language-control option:checked {
-    background: var(--v2-signal-tint, rgba(65, 161, 207, 0.12));
-    color: var(--v2-signal-text, #0e6f9e);
-    font-weight: 600;
+    background: var(--color-bone, #e8e7d9);
+    color: var(--color-ink, #000000);
+    font-weight: 500;
   }
   .language-control option:focus-visible {
-    outline: 2px solid var(--v2-signal, #41a1cf);
+    outline: 2px solid var(--color-carbon, #2c2c26);
     outline-offset: -2px;
   }
   .language-control option::checkmark {
-    color: var(--v2-signal-text, #0e6f9e);
+    color: var(--color-carbon, #2c2c26);
   }
   .language-control select::picker-icon {
-    color: var(--v2-ash, #646464);
+    color: var(--color-lichen, #6d6e5e);
   }
 }
 
@@ -114,9 +121,11 @@
   }
   .language-control select {
     font-size: 16px;
-    min-width: 96px;
-    max-width: 136px;
-    padding: 8px;
+    min-height: 40px;
+    min-width: 0;
+    max-width: 140px;
+    padding: 6px 10px 6px 12px;
+    gap: 6px;
   }
   .brand-icon {
     width: 28px !important;

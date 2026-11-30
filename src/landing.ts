@@ -1,7 +1,11 @@
+import '@fontsource/cormorant-garamond/400.css';
+import '@fontsource/cormorant-garamond/500.css';
+import '@fontsource/cormorant-garamond/600.css';
 import { initLanguage } from './i18n/index.ts';
 import './design-v2-tokens.css';
 import './landing.css';
 import { mountLanding3D, type Landing3DMode } from './landing-3d.ts';
+import { createHeroController } from './landing-intro/Hero.ts';
 
 document.querySelector('#year')!.textContent = String(new Date().getFullYear());
 initLanguage();
@@ -27,6 +31,14 @@ const scene3d =
         reducedMotion: motion.matches,
       })
     : null;
+
+const heroController = createHeroController({ scene3d });
+heroController.reveal(motion.matches ? 'reduced' : 'full');
+
+document.querySelector('#replay-intro')?.addEventListener('click', () => {
+  stageFrame.scrollIntoView({ behavior: motion.matches ? 'auto' : 'smooth', block: 'center' });
+  scene3d?.replayBuild();
+});
 
 document.querySelectorAll<HTMLButtonElement>('[data-landing-mode]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -64,6 +76,7 @@ function onScroll() {
 function configure() {
   observer?.disconnect();
   scene3d?.setReducedMotion(motion.matches);
+  heroController.setReducedMotion(motion.matches);
   for (const el of targets) {
     el.classList.remove('reveal-wait');
     el.getAnimations().forEach(a => a.cancel());
@@ -115,6 +128,7 @@ window.addEventListener(
   () => {
     observer?.disconnect();
     cancelAnimationFrame(frame);
+    heroController.destroy();
     scene3d?.destroy();
     motion.removeEventListener('change', configure);
     window.removeEventListener('scroll', onScroll);

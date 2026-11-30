@@ -123,6 +123,7 @@ Object.assign(messages,{
  'CAD drafting & DXF':['Черчение САПР и DXF','SAPR chizmasi va DXF'],
  'Your email address…':['Ваш email…','Email manzilingiz…'],
  'Join waitlist':['Подписаться','Ro‘yxatga qo‘shilish'],
+ 'Replay build':['Повторить сборку','Qurilishni qayta ko‘rish'],
  'Share & export ▾':['Экспорт и доступ ▾','Ulashish va eksport ▾'],
  'More ▾':['Ещё ▾','Yana ▾'],
  'Furnish':['Мебель','Mebel'],

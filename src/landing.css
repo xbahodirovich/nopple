@@ -302,8 +302,9 @@ select:focus-visible {
   height: clamp(290px, 36vw, 440px);
   border-radius: var(--radius-2xl);
   overflow: hidden;
-  background: var(--color-linen);
-  border: 1px solid var(--color-mist);
+  background-color: #0b1026;
+  background-image: radial-gradient(circle at 22% 18%, #16204a 0%, #0b1026 55%, #050711 100%);
+  border: 1px solid rgba(201, 162, 39, 0.35);
 }
 
 .inspiration-frame img {
@@ -773,4 +774,54 @@ select:focus-visible {
   .nav-cta, .start-button, .secondary-button, .cta-circle, .perspective-board > a {
     transition: none !important;
   }
+  .royal-cursor-layer { display: none !important; }
+}
+
+.hero-word { display: inline-block; white-space: nowrap; }
+.hero-char { display: inline-block; will-change: transform, opacity; }
+@media (max-width: 400px) { .hero-word { white-space: normal; } }
+
+.replay-intro-btn {
+  width: fit-content;
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-buttons);
+  border: 1px solid var(--color-mist);
+  background: transparent;
+  color: var(--color-graphite);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 180ms ease, color 180ms ease;
+}
+.replay-intro-btn:hover { border-color: #c9a227; }
+
+.royal-cursor-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  overflow: hidden;
+}
+.royal-cursor-core,
+.royal-cursor-trail {
+  position: fixed;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.royal-cursor-core {
+  width: 8px;
+  height: 8px;
+  left: -4px;
+  top: -4px;
+  border: 1.5px solid #c9a227;
+  background: transparent;
+}
+.royal-cursor-trail {
+  background: radial-gradient(circle, #f1d98a 0%, rgba(201, 162, 39, 0.35) 65%, transparent 100%);
 }
