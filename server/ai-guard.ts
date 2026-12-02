@@ -5,6 +5,11 @@ export function aiFallbackEnabled(): boolean {
   return process.env.AI_FALLBACK_ENABLED === 'true';
 }
 
+/** Patch-based AI editing mode is opt-in; default is off. */
+export function aiPatchModeEnabled(): boolean {
+  return process.env.AI_PATCH_MODE === 'true';
+}
+
 /**
  * A caller-supplied NVIDIA key is a local-development convenience only.
  * Vercel previews also use the server key, not a browser-supplied key.

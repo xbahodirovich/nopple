@@ -220,3 +220,106 @@ test('per-IP cap returns 429 without consuming the daily cap twice', async () =>
     if (daily === undefined) delete process.env.AI_DAILY_CAP; else process.env.AI_DAILY_CAP = daily;
   }
 });
+
+test('patch mode is disabled by default and rejects patchMode requests until AI_PATCH_MODE=true', async () => {
+  const savedPatchFlag = process.env.AI_PATCH_MODE;
+  delete process.env.AI_PATCH_MODE;
+  try {
+    const req = Readable.from([Buffer.from(JSON.stringify({
+      patchMode: true,
+      patchAction: 'select_focus',
+      prompt: 'widen living room',
+      summary: { id: 'p', name: 'Test', units: 'meters', floors: 1, rooms: [] },
+      index: [{ id: 'room_living', type: 'room', name: 'Living', dimensions: '4x4' }],
+      model: 'z-ai/glm-5.3-flash',
+    }))]) as IncomingMessage;
+    req.method = 'POST';
+    req.headers = { 'content-type': 'application/json', authorization: 'Bearer nvapi-test' };
+    let status = 0;
+    const res = new EventEmitter() as ServerResponse;
+    res.writeHead = ((code: number) => { status = code; return res; }) as ServerResponse['writeHead'];
+    res.end = (() => res) as ServerResponse['end'];
+    await handleAiRequest(req, res, async () => answer([]));
+    assert.equal(status, 400);
+  } finally {
+    if (savedPatchFlag === undefined) delete process.env.AI_PATCH_MODE; else process.env.AI_PATCH_MODE = savedPatchFlag;
+  }
+});
+
+test('patch mode handles select_focus, fenced patch array, validation retry, and 429/ETIMEDOUT backoff', async () => {
+  const savedPatchFlag = process.env.AI_PATCH_MODE;
+  process.env.AI_PATCH_MODE = 'true';
+  try {
+    // 1. select_focus returns filtered IDs from index
+    {
+      const req = Readable.from([Buffer.from(JSON.stringify({
+        patchMode: true,
+        patchAction: 'select_focus',
+        prompt: 'resize living room',
+        summary: { id: 'p', name: 'Test', units: 'meters', floors: 1, rooms: [] },
+        index: [
+          { id: 'room_living', type: 'room', name: 'Living', dimensions: '4x4' },
+          { id: 'room_kitchen', type: 'room', name: 'Kitchen', dimensions: '3x3' },
+        ],
+        model: 'z-ai/glm-5.3-flash',
+      }))]) as IncomingMessage;
+      req.method = 'POST';
+      req.headers = { 'content-type': 'application/json', authorization: 'Bearer nvapi-test' };
+      let status = 0, body = '';
+      const res = new EventEmitter() as ServerResponse;
+      res.writeHead = ((code: number) => { status = code; return res; }) as ServerResponse['writeHead'];
+      res.end = ((d: string) => { body = d; return res; }) as ServerResponse['end'];
+      await handleAiRequest(req, res, async () => new Response(JSON.stringify({
+        choices: [{ finish_reason: 'stop', message: { content: '```json\n["room_living","invented_id"]\n```' } }],
+      })));
+      assert.equal(status, 200);
+      assert.deepEqual(JSON.parse(body), { focusIds: ['room_living'] });
+    }
+
+    // 2. generate_patch retries once on invalid output, plus retries 429 and ETIMEDOUT
+    {
+      const { buildContext } = await import('../src/project/ai-context.ts');
+      const context = buildContext(project as Parameters<typeof buildContext>[0], 'move sofa', ['object_sofa']);
+      const req = Readable.from([Buffer.from(JSON.stringify({
+        patchMode: true,
+        patchAction: 'generate_patch',
+        prompt: 'move sofa',
+        context,
+        model: 'z-ai/glm-5.3-flash',
+      }))]) as IncomingMessage;
+      req.method = 'POST';
+      req.headers = { 'content-type': 'application/json', authorization: 'Bearer nvapi-test' };
+      let status = 0, body = '', calls = 0, sawCorrection = false;
+      const res = new EventEmitter() as ServerResponse;
+      res.writeHead = ((code: number) => { status = code; return res; }) as ServerResponse['writeHead'];
+      res.end = ((d: string) => { body = d; return res; }) as ServerResponse['end'];
+      await handleAiRequest(req, res, async (_url, init) => {
+        calls++;
+        const payload = String(init?.body ?? '');
+        if (payload.includes('Previous response failed validation')) sawCorrection = true;
+        if (calls === 1) return new Response('', { status: 429 });
+        if (calls === 2) {
+          const err = new Error('connect ETIMEDOUT') as Error & { code: string };
+          err.code = 'ETIMEDOUT';
+          throw err;
+        }
+        if (calls === 3) {
+          return new Response(JSON.stringify({
+            choices: [{ finish_reason: 'stop', message: { content: '[{"op":"delete","id":"unknown_id"}]' } }],
+          }));
+        }
+        return new Response(JSON.stringify({
+          choices: [{ finish_reason: 'stop', message: { content: '```json\n[{"op":"move","id":"object_sofa","to":{"x":-2.2,"z":0.9}}]\n```' } }],
+        }));
+      });
+      assert.equal(status, 200);
+      assert.equal(calls, 4);
+      assert.equal(sawCorrection, true);
+      const parsed = JSON.parse(body) as { patch: { op: string; id: string }[] };
+      assert.equal(parsed.patch[0].op, 'move');
+      assert.equal(parsed.patch[0].id, 'object_sofa');
+    }
+  } finally {
+    if (savedPatchFlag === undefined) delete process.env.AI_PATCH_MODE; else process.env.AI_PATCH_MODE = savedPatchFlag;
+  }
+});
