@@ -2,7 +2,8 @@ import { roomPolygon } from '../project/geometry.ts';
 import type { MoppleOperation, MoppleOperations } from '../project/operations.ts';
 import { validateOperations } from '../project/operations.ts';
 import type { MoppleInteriorObject, MoppleLight, MoppleMaterial, MoppleProject, MoppleRoom } from '../project/schema.ts';
-import { AI_SELECTION_REQUIRED, buildAiContext, type AiSelection } from '../project/ai-context.ts';
+import { AI_SELECTION_REQUIRED, buildAiContext, buildContext, type AiSelection, type PatchContext } from '../project/ai-context.ts';
+import { applyPatch, collectAffectedIds, describePatchOps, parsePatchOps, type PatchOp } from '../project/patch.ts';
 
 export const DEFAULT_AI_MODEL = 'z-ai/glm-5.3-flash';
 /** Keep in sync with the server-side allowlist in server/ai.ts. */
@@ -21,6 +22,25 @@ export function setStoredModel(model: string): void {
 export function aiFallbackClientEnabled(): boolean {
   const env = (import.meta as { env?: Record<string, string | undefined> }).env;
   return env?.VITE_ENABLE_AI_FALLBACK === 'true';
+}
+
+/** Patch-based AI editing mode (compact slice + patch ops). Default is off. */
+export function aiPatchModeClientEnabled(): boolean {
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env;
+  if (env?.AI_PATCH_MODE === 'true' || env?.VITE_AI_PATCH_MODE === 'true') return true;
+  if (typeof process !== 'undefined' && process.env?.AI_PATCH_MODE === 'true') return true;
+  return false;
+}
+
+export class AiPatchValidationError extends Error {
+  readonly focusIds: string[];
+  readonly errors: string[];
+  constructor(message: string, focusIds: string[] = [], errors: string[] = []) {
+    super(message);
+    this.name = 'AiPatchValidationError';
+    this.focusIds = focusIds;
+    this.errors = errors;
+  }
 }
 
 export type AiFailureKind = 'off' | 'unconfigured' | 'unavailable' | 'invalid' | 'selection' | 'cancelled' | 'error';
@@ -85,6 +105,198 @@ export async function requestAiOperations(
     if (operations.operations.some(o => o.type === 'create_house' || o.type === 'update_design_brief')) throw new Error('AI proposed replacing your house for an ordinary edit. Nothing was applied; rephrase the request.');
     return operations;
   } finally { requestInFlight = false; }
+}
+
+export interface AiPatchResponse {
+  ops: PatchOp[];
+  nextScene: MoppleProject;
+  context: PatchContext;
+  contextSizeBytes: number;
+  descriptions: string[];
+  affectedIds: string[];
+  focusRoomId?: string;
+}
+
+function isClientTimeoutError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code = (error as Error & { code?: string; cause?: { code?: string } }).code ?? (error as Error & { cause?: { code?: string } }).cause?.code;
+  return code === 'ETIMEDOUT' || /ETIMEDOUT|timed?\s*out/i.test(error.message);
+}
+
+async function postAiWithRetry(
+  body: unknown,
+  controllerSignal: AbortSignal,
+  userSignal?: AbortSignal,
+  maxRetries = 1,
+): Promise<{ status: number; ok: boolean; json: unknown }> {
+  const payload = JSON.stringify(body);
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    let response: Response;
+    try {
+      response = await fetch('/api/ai/operations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        signal: controllerSignal,
+      });
+    } catch (error) {
+      if (userSignal?.aborted) throw new Error('AI request cancelled.');
+      if (isClientTimeoutError(error) && attempt < maxRetries) {
+        await new Promise(resolve => setTimeout(resolve, 150 * (2 ** attempt)));
+        continue;
+      }
+      if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+        throw new Error('AI timed out. Your design is unchanged. Try a smaller request.');
+      }
+      throw new Error('Cannot reach the AI service. Check your connection and run Nopple with its server. Your design is unchanged.');
+    }
+    if (response.status === 429 && attempt < maxRetries) {
+      await new Promise(resolve => setTimeout(resolve, 150 * (2 ** attempt)));
+      continue;
+    }
+    const json: unknown = await response.json().catch(() => null);
+    return { status: response.status, ok: response.ok, json };
+  }
+  throw new Error('Cannot reach the AI service.');
+}
+
+function inferFocusRoomId(project: MoppleProject, affectedIds: string[], selection?: AiSelection): string | undefined {
+  if (selection?.type === 'room') return selection.id;
+  if (selection?.type === 'object') return project.interior.objects.find(o => o.id === selection.id)?.roomId;
+  if (selection?.type === 'wall') return project.building.rooms.find(r => r.boundary.some(e => e.wallId === selection.id))?.id;
+  for (const id of affectedIds) {
+    if (project.building.rooms.some(r => r.id === id)) return id;
+    const obj = project.interior.objects.find(o => o.id === id);
+    if (obj) return obj.roomId;
+    const roomFromWall = project.building.rooms.find(r => r.boundary.some(e => e.wallId === id));
+    if (roomFromWall) return roomFromWall.id;
+  }
+  return undefined;
+}
+
+/**
+ * Patch-mode AI request:
+ * 1. Uses the editor selection if present, or runs a cheap index-only first call to pick focus IDs.
+ * 2. Builds a compact context slice (falling back to full scene only for <~4k tokens or global requests).
+ * 3. Requests a JSON array of patch ops, parses defensively, validates & applies atomically.
+ * 4. Retries once with validation errors if client-side applyPatch fails; throws AiPatchValidationError
+ *    if still invalid so the caller can fall back to the legacy whole-project path.
+ */
+export async function requestAiPatch(
+  prompt: string,
+  project: MoppleProject,
+  selection?: AiSelection,
+  options: { signal?: AbortSignal } = {},
+): Promise<AiPatchResponse> {
+  const text = prompt.trim();
+  if (!text) throw new Error('Enter a design request first.');
+  if (isHouseRequest(text)) throw new Error('Complete and review the house brief before creating a starter concept.');
+  if (requestInFlight) throw new Error('A request is already running. Wait for it to finish.');
+
+  requestInFlight = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 95000);
+  const abortFromUi = () => controller.abort();
+  options.signal?.addEventListener('abort', abortFromUi, { once: true });
+
+  try {
+    const model = getStoredModel();
+    let focusIds: string[] = selection ? [selection.id] : [];
+
+    let context = buildContext(project, text, focusIds);
+    if (context.needsFocusResolution) {
+      const focusRes = await postAiWithRetry(
+        { patchMode: true, patchAction: 'select_focus', prompt: text, summary: context.summary, index: context.index, model },
+        controller.signal,
+        options.signal,
+      );
+      if (!focusRes.ok) {
+        const detail = focusRes.json && typeof focusRes.json === 'object' && 'error' in focusRes.json && typeof focusRes.json.error === 'string'
+          ? focusRes.json.error
+          : 'AI endpoint unavailable. Start Nopple with npm run dev or npm start.';
+        throw new Error(detail);
+      }
+      const picked = focusRes.json && typeof focusRes.json === 'object' && 'focusIds' in focusRes.json && Array.isArray(focusRes.json.focusIds)
+        ? focusRes.json.focusIds.filter((id): id is string => typeof id === 'string')
+        : [];
+      focusIds = picked.length ? picked : (project.building.rooms[0] ? [project.building.rooms[0].id] : []);
+      context = buildContext(project, text, focusIds);
+    }
+
+    const contextPayload = context.mode === 'full'
+      ? context
+      : {
+          mode: context.mode,
+          estimatedTokens: context.estimatedTokens,
+          needsFocusResolution: false,
+          schema: context.schema,
+          summary: context.summary,
+          focusIds: context.focusIds,
+          focusDetail: context.focusDetail,
+          index: context.index,
+        };
+    const contextSizeBytes = new TextEncoder().encode(JSON.stringify(contextPayload)).length;
+
+    let correction: string | undefined;
+    let lastErrors: string[] = [];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await postAiWithRetry(
+        {
+          patchMode: true,
+          patchAction: 'generate_patch',
+          prompt: text,
+          context: contextPayload,
+          ...(correction ? { correction } : {}),
+          model,
+        },
+        controller.signal,
+        options.signal,
+      );
+      if (!res.ok) {
+        const detail = res.json && typeof res.json === 'object' && 'error' in res.json && typeof res.json.error === 'string'
+          ? res.json.error
+          : 'AI endpoint unavailable. Start Nopple with npm run dev or npm start.';
+        if (res.status === 422) {
+          throw new AiPatchValidationError(detail, context.focusIds, [detail]);
+        }
+        throw new Error(detail);
+      }
+
+      const rawPatch = res.json && typeof res.json === 'object' && 'patch' in res.json ? res.json.patch : res.json;
+      const parsed = parsePatchOps(rawPatch);
+      if (!parsed.ops) {
+        lastErrors = parsed.errors;
+        correction = parsed.errors.join('; ');
+        continue;
+      }
+
+      const applied = applyPatch(project, parsed.ops);
+      if (applied.errors.length === 0) {
+        const affectedIds = collectAffectedIds(parsed.ops);
+        return {
+          ops: parsed.ops,
+          nextScene: applied.scene,
+          context,
+          contextSizeBytes,
+          descriptions: describePatchOps(project, parsed.ops),
+          affectedIds,
+          focusRoomId: inferFocusRoomId(project, affectedIds, selection),
+        };
+      }
+      lastErrors = applied.errors;
+      correction = applied.errors.join('; ');
+    }
+
+    throw new AiPatchValidationError(
+      `AI patch failed validation: ${lastErrors.join('; ')}`,
+      context.focusIds,
+      lastErrors,
+    );
+  } finally {
+    clearTimeout(timeout);
+    options.signal?.removeEventListener('abort', abortFromUi);
+    requestInFlight = false;
+  }
 }
 export function isHouseRequest(text: string): boolean { if (/\bmake\s+(?:it|the|this|my|our)\b/i.test(text)) return false; if(/(?:i want|i need|i.d like|хочу|нужен|нужна|нужно|menga|kerak).*(?:home|house|apartment|дом|квартир|uy|xonadon)/i.test(text) || /(?:uy|xonadon).*(?:kerak)/i.test(text))return true; return /\b(create|generate|build|design|make|plan)\b[\s\S]*\b(house|home|apartment|villa)\b/i.test(text) || /(?:дом|квартир).*(?:созд|сдел|спроект)|(?:созд|сдел|спроект).*(?:дом|квартир)|(?:uy|xonadon|kvartira).*(?:yarat|qur|loyiha)|(?:yarat|qur|loyiha).*(?:uy|xonadon|kvartira)/i.test(text); }
 const freshId = (prefix: string) => `${prefix}_${globalThis.crypto.randomUUID()}`;

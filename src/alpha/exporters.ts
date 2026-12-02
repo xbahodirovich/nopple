@@ -117,3 +117,5 @@ export function materialsPdf(project:MoppleProject):Blob {
  const pages=materialsPages(materialsSchedule(project)).length||1;
  return pdfFromCanvases(Array.from({length:pages},(_,page)=>materialsCanvas(project,page)),800,1132);
 }
+
+export { planDxf } from '../project/dxf.ts';

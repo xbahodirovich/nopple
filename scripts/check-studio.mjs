@@ -11,7 +11,7 @@ try {
   const page=await context.newPage(); const errors=[],aiRequests=[];
   page.on('pageerror',error=>errors.push(error.message)); page.on('request',request=>{if(request.url().includes('/api/ai/'))aiRequests.push(request.url());});
   await page.goto(base+'/advanced',{waitUntil:'networkidle'});
-  await page.locator('#btn-new-home').click(); await page.locator('[data-starter="courtyard"]').click();
+  await page.locator('#cad-file-toggle').click(); await page.locator('#btn-new-home').click(); await page.locator('[data-starter="courtyard"]').click();
   await page.locator('#brief-next').click(); await page.locator('#brief-confirm').check(); await page.locator('#brief-next').click();
   await page.locator('.brief-dialog').waitFor({state:'hidden'});
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mopple_editor_project')??'null')?.project.id);
@@ -48,7 +48,7 @@ try {
   await page.locator('#ai-prompt-input').fill('remove the sofa'); await page.locator('#btn-ai-submit').click(); await page.locator('#change-apply').click();
   await page.waitForFunction(()=>!JSON.parse(localStorage.getItem('mopple_editor_project')).interior.objects.some(object=>object.kind==='sofa'));
   await page.locator('#btn-undo').click(); await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mopple_editor_project')).interior.objects.some(object=>object.kind==='sofa'));
-  await page.locator('#btn-history').click(); assert.ok(await page.locator('.history-row').count()>0); await page.locator('#history-dialog [data-close]').click();
+  await page.locator('#cad-file-toggle').click(); await page.locator('#btn-history').click(); assert.ok(await page.locator('.history-row').count()>0); await page.locator('#history-dialog [data-close]').click();
   await page.locator('#btn-open-gallery').click(); await page.locator('.btn-card-capture').first().click(); await page.waitForFunction(()=>document.querySelector('#gallery-status-badge').textContent.includes('Views saved')); await page.locator('#gallery-btn-close').click();
   await page.reload({waitUntil:'networkidle'}); await page.locator('#btn-open-gallery').click(); await page.locator('.gallery-dialog[open]').waitFor(); assert.ok(await page.locator('.gallery-card img').count()>=1); await page.locator('#gallery-btn-close').click();
   await page.locator('#btn-delivery').click(); await page.screenshot({path:'.impeccable/review/studio/delivery-desktop.png'});

@@ -2,8 +2,9 @@ import type { MoppleProjectEngine } from '../project/engine.ts';
 import type { Canvas3D } from './canvas3d.ts';
 import { finishOptions, finishVariant, type FinishOptionId } from '../project/finishes.ts';
 import { applyDesignPreview, type DesignPreview } from '../project/preview.ts';
+import { recordAiPatchDecision, trackUserEditsAfterAiPatch } from '../project/ai-patch-log.ts';
 import { localHomes, saveHome, shareHome } from '../alpha/projects.ts';
-import { planCanvas, planPdf, download } from '../alpha/exporters.ts';
+import { planCanvas, planPdf, planDxf, download } from '../alpha/exporters.ts';
 import { archiveFiles } from '../alpha/archive.ts';
 import { architectureMeasurements } from '../project/measurements.ts';
 import { createGenerationPlan } from '../project/generation.ts';
@@ -18,7 +19,7 @@ export function createStudio(engine: MoppleProjectEngine, getCanvas: () => Canva
     <p class="studio-help">These are local 3D captures. AI image enhancement can be connected later.</p><div id="compare-options" class="compare-options"></div><p id="compare-status" role="status"></p>
     <footer class="studio-dialog-footer"><span>Your current design stays saved until you apply an option.</span><button class="btn btn-primary" id="compare-apply" disabled>Apply selected option</button></footer>`;
   const review = document.createElement('dialog'); review.id = 'change-review'; review.className = 'studio-dialog'; review.setAttribute('aria-labelledby', 'change-title');
-  review.innerHTML = `<header class="studio-dialog-header"><div><h2 id="change-title">Review your change</h2><p id="change-request"></p></div><button class="btn btn-secondary" data-close>Close</button></header><div class="change-comparison"><figure><div id="change-before-slot"></div><figcaption>Current home</figcaption></figure><figure><div id="change-after-slot"></div><figcaption>Proposed change</figcaption></figure></div><p id="change-details" class="studio-help"></p><p id="change-error" role="alert"></p><footer class="studio-dialog-footer"><button class="btn btn-secondary" id="change-discard">Keep current</button><button class="btn btn-primary" id="change-apply">Apply change</button></footer>`;
+  review.innerHTML = `<header class="studio-dialog-header"><div><h2 id="change-title">Review your change</h2><p id="change-request"></p></div><button class="btn btn-secondary" data-close>Close</button></header><div class="change-comparison"><figure><div id="change-before-slot"></div><figcaption>Current home</figcaption></figure><figure><div id="change-after-slot"></div><figcaption>Proposed change</figcaption></figure></div><ul id="change-list" class="change-list" hidden></ul><p id="change-notice" class="studio-notice" hidden></p><p id="change-details" class="studio-help"></p><p id="change-error" role="alert"></p><footer class="studio-dialog-footer"><button class="btn btn-secondary" id="change-discard">Keep current</button><button class="btn btn-primary" id="change-apply">Apply change</button></footer>`;
   const delivery = document.createElement('dialog'); delivery.id = 'delivery-dialog'; delivery.className = 'studio-dialog delivery-dialog'; delivery.setAttribute('aria-labelledby', 'delivery-title');
   delivery.innerHTML = `<header class="studio-dialog-header"><div><h2 id="delivery-title">Your home, ready to share</h2><p>Keep an editable copy. Share the design you chose.</p></div><button class="btn btn-secondary" data-close>Close</button></header><div class="delivery-layout"><figure id="delivery-preview"></figure><div class="delivery-actions"><h3>Design files</h3><div id="delivery-formats"></div><button class="btn btn-primary" id="delivery-package">Download home package</button><p class="studio-help">ZIP with your project, every floor plan, dimensions and local room / exterior views.</p><h3>Read-only link</h3><button class="btn btn-secondary" id="delivery-share">Create share link</button><label for="delivery-link">Share address</label><input id="delivery-link" class="input-text" readonly placeholder="Create a link to copy it"><button class="btn btn-secondary" id="delivery-copy" disabled>Copy link</button><p id="delivery-status" role="status"></p></div></div><footer class="studio-dialog-footer"><span>Concept design · AI images are not connected.</span></footer>`;
   const history = document.createElement('dialog'); history.id = 'history-dialog'; history.className = 'studio-dialog'; history.setAttribute('aria-labelledby', 'history-title');
@@ -84,13 +85,30 @@ export function createStudio(engine: MoppleProjectEngine, getCanvas: () => Canva
     roomSelect.value = rooms.find(room => room.type === 'living_room')?.id ?? '';
     scope.value = 'home'; paintOptions(); open(compare); void captureOptions();
   });
+  let appliedFromReview = false;
   review.querySelector('#change-discard')!.addEventListener('click', () => review.close());
   review.querySelector('#change-apply')!.addEventListener('click', () => {
     if (!pending) return;
-    try { applyDesignPreview(engine, pending); review.close(); report('Change applied. Undo is available.', 'success'); }
-    catch (error) { review.querySelector('#change-error')!.textContent = error instanceof Error ? error.message : String(error); }
+    try {
+      const logId = pending.patchLogId;
+      applyDesignPreview(engine, pending);
+      appliedFromReview = true;
+      recordAiPatchDecision(logId, 'accepted');
+      trackUserEditsAfterAiPatch(engine, logId);
+      review.close();
+      report('Change applied. Undo is available.', 'success');
+    } catch (error) {
+      review.querySelector('#change-error')!.textContent = error instanceof Error ? error.message : String(error);
+    }
   });
-  review.addEventListener('close', () => pending = undefined);
+  review.addEventListener('close', () => {
+    if (!appliedFromReview && pending?.patchLogId) {
+      recordAiPatchDecision(pending.patchLogId, 'rejected');
+    }
+    appliedFromReview = false;
+    pending = undefined;
+    getCanvas()?.setHighlightedIds([]);
+  });
 
   const link = delivery.querySelector<HTMLInputElement>('#delivery-link')!;
   const copy = delivery.querySelector<HTMLButtonElement>('#delivery-copy')!;
@@ -115,6 +133,7 @@ export function createStudio(engine: MoppleProjectEngine, getCanvas: () => Canva
       for (const floor of project.building.floors) {
         const blob = await new Promise<Blob>((resolve, reject) => planCanvas(project, floor.id).toBlob(value => value ? resolve(value) : reject(new Error('Plan export failed.'))));
         files.push({ name: `plans/${floor.id}.png`, data: blob });
+        files.push({ name: `plans/${floor.id}.dxf`, data: planDxf(project, floor.id) });
       }
       const quote = (value: string) => `"${(/^[\s]*[=+@-]/.test(value) ? "'" + value : value).replaceAll('"', '""')}"`;
       files.push({ name: 'measurements.csv', data: ['Element,Value,Unit', ...architectureMeasurements(project).map(row => `${quote(row.name)},${row.value},${row.unit}`)].join('\r\n') });
@@ -169,8 +188,32 @@ export function createStudio(engine: MoppleProjectEngine, getCanvas: () => Canva
       pending = preview;
       review.querySelector('#change-request')!.textContent = preview.title;
       review.querySelector('#change-error')!.textContent = '';
+      const list = review.querySelector<HTMLUListElement>('#change-list')!;
+      list.replaceChildren();
+      if (preview.changeDescriptions?.length) {
+        for (const desc of preview.changeDescriptions) {
+          const li = document.createElement('li');
+          li.textContent = desc;
+          list.append(li);
+        }
+        list.hidden = false;
+      } else {
+        list.hidden = true;
+      }
+      const notice = review.querySelector<HTMLElement>('#change-notice')!;
+      if (preview.notice) {
+        notice.textContent = preview.notice;
+        notice.hidden = false;
+      } else {
+        notice.textContent = '';
+        notice.hidden = true;
+      }
+      review.querySelector<HTMLButtonElement>('#change-discard')!.textContent = preview.patchOps ? 'Reject' : 'Keep current';
+      review.querySelector<HTMLButtonElement>('#change-apply')!.textContent = preview.patchOps ? 'Apply' : 'Apply change';
+      const canvas = getCanvas();
+      canvas?.setHighlightedIds(preview.affectedIds ?? []);
       const before = review.querySelector<HTMLImageElement>('#change-before')!, after = review.querySelector<HTMLImageElement>('#change-after')!;
-      try { const canvas = getCanvas(); before.src = canvas?.captureAlternative(engine.getSnapshot(),preview.focusRoomId) ?? planCanvas(engine.getSnapshot()).toDataURL(); after.src = canvas?.captureAlternative(preview.project,preview.focusRoomId) ?? planCanvas(preview.project).toDataURL(); }
+      try { before.src = canvas?.captureAlternative(engine.getSnapshot(),preview.focusRoomId) ?? planCanvas(engine.getSnapshot()).toDataURL(); after.src = canvas?.captureAlternative(preview.project,preview.focusRoomId) ?? planCanvas(preview.project).toDataURL(); }
       catch { before.src = planCanvas(engine.getSnapshot()).toDataURL(); after.src = planCanvas(preview.project).toDataURL(); }
       review.querySelector('#change-details')!.textContent = `${preview.changes} ${preview.changes === 1 ? 'change' : 'changes'} proposed. Your saved design has not changed.`;
       open(review);

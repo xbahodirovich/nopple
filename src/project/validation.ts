@@ -11,7 +11,52 @@ export class MoppleValidationError extends Error {
   }
 }
 
-/** Single entry point for future migrations. Never silently upgrades unknown versions. */
+function collectExistingIds(record: Record<string, unknown>, used: Set<string>): void {
+  const project = record.project;
+  if (typeof project === 'object' && project !== null && typeof (project as { id?: unknown }).id === 'string' && (project as { id: string }).id.trim()) {
+    used.add((project as { id: string }).id);
+  }
+  const building = typeof record.building === 'object' && record.building !== null ? record.building as Record<string, unknown> : undefined;
+  const interior = typeof record.interior === 'object' && record.interior !== null ? record.interior as Record<string, unknown> : undefined;
+  const lists = [
+    building?.floors,
+    building?.rooms,
+    building?.walls,
+    building?.doors,
+    building?.windows,
+    interior?.objects,
+    record.materials,
+    record.lighting,
+  ];
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (typeof item === 'object' && item !== null && typeof (item as { id?: unknown }).id === 'string' && (item as { id: string }).id.trim()) {
+        used.add((item as { id: string }).id);
+      }
+    }
+  }
+}
+
+function assignMissingIds(list: unknown, prefix: string, used: Set<string>): void {
+  if (!Array.isArray(list)) return;
+  for (const item of list) {
+    if (typeof item !== 'object' || item === null) continue;
+    const entity = item as { id?: unknown };
+    if (entity.id === undefined || entity.id === null || (typeof entity.id === 'string' && entity.id.trim() === '')) {
+      let id = `${prefix}_${globalThis.crypto.randomUUID()}`;
+      while (used.has(id)) id = `${prefix}_${globalThis.crypto.randomUUID()}`;
+      used.add(id);
+      entity.id = id;
+    }
+  }
+}
+
+/**
+ * Ensures every entity (rooms, walls, doors, windows, furniture, floors,
+ * materials, lights, and project) has a stable unique ID without regenerating
+ * any existing IDs. Returns a cloned object without mutating the input.
+ */
 export function migrateProject(input: unknown): unknown {
   if (typeof input !== 'object' || input === null || !('format' in input) || input.format !== FORMAT) {
     throw new MoppleValidationError([{ path: 'format', message: 'Expected a Nopple project' }]);
@@ -19,7 +64,34 @@ export function migrateProject(input: unknown): unknown {
   if (!('version' in input) || input.version !== CURRENT_VERSION) {
     throw new MoppleValidationError([{ path: 'version', message: 'Unsupported Nopple version' }]);
   }
-  return input;
+  const migrated = structuredClone(input) as Record<string, unknown>;
+  const used = new Set<string>();
+  collectExistingIds(migrated, used);
+
+  if (typeof migrated.project === 'object' && migrated.project !== null) {
+    const project = migrated.project as { id?: unknown };
+    if (project.id === undefined || project.id === null || (typeof project.id === 'string' && project.id.trim() === '')) {
+      let id = `project_${globalThis.crypto.randomUUID()}`;
+      while (used.has(id)) id = `project_${globalThis.crypto.randomUUID()}`;
+      used.add(id);
+      project.id = id;
+    }
+  }
+  if (typeof migrated.building === 'object' && migrated.building !== null) {
+    const building = migrated.building as Record<string, unknown>;
+    assignMissingIds(building.floors, 'floor', used);
+    assignMissingIds(building.rooms, 'room', used);
+    assignMissingIds(building.walls, 'wall', used);
+    assignMissingIds(building.doors, 'door', used);
+    assignMissingIds(building.windows, 'window', used);
+  }
+  if (typeof migrated.interior === 'object' && migrated.interior !== null) {
+    const interior = migrated.interior as Record<string, unknown>;
+    assignMissingIds(interior.objects, 'object', used);
+  }
+  assignMissingIds(migrated.materials, 'mat', used);
+  assignMissingIds(migrated.lighting, 'light', used);
+  return migrated;
 }
 
 /** Parses, clones and validates shape and relationships. Throws without mutating input. */

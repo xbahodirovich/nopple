@@ -15,6 +15,8 @@ try{
  const page=await context.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'/advanced',{waitUntil:'networkidle'});
+ await page.locator('#cad-export-toggle').waitFor({timeout:60000});
+ await page.click('#cad-export-toggle');
  await page.locator('#share-home').waitFor({timeout:60000});
  await page.click('#share-home');
  let link='';

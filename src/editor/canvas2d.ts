@@ -9,9 +9,16 @@ export type SelectedEntity =
   | { type: 'wall'; id: string }
   | { type: 'room'; id: string };
 
+export type Canvas2DToolMode = 'select' | 'measure';
+
+export type SelectionAnchor = { clientX: number; clientY: number; focusInput?: boolean };
+
 export interface Canvas2DOptions {
   engine: MoppleProjectEngine;
-  onSelect?: (entity: SelectedEntity | null) => void;
+  onSelect?: (entity: SelectedEntity | null, anchor?: SelectionAnchor) => void;
+  onCursorMove?: (coords: Point | null) => void;
+  onZoomChange?: (zoomPercent: number) => void;
+  onMeasureChange?: (measurement: { length: number; dx: number; dz: number } | null) => void;
 }
 
 export class Canvas2D {
@@ -19,7 +26,9 @@ export class Canvas2D {
   private ctx: CanvasRenderingContext2D;
   private engine: MoppleProjectEngine;
   private project: MoppleProject;
-  private onSelect?: (entity: SelectedEntity | null) => void;
+  private onSelect?: (entity: SelectedEntity | null, anchor?: SelectionAnchor) => void;
+  private clickDownPos = { x: 0, y: 0 };
+  private pendingClickObject = false;
 
   // View transform: pan and zoom
   private panX = 0;
@@ -50,6 +59,15 @@ export class Canvas2D {
   private dragWallStartPoint: Point = { x: 0, z: 0 };
 
   private spacePressed = false;
+  private toolMode: Canvas2DToolMode = 'select';
+  private snapEnabled = true;
+  private gridVisible = true;
+  private measureStart: Point | null = null;
+  private measureEnd: Point | null = null;
+  private isMeasuring = false;
+  private onCursorMove?: (coords: Point | null) => void;
+  private onZoomChange?: (zoomPercent: number) => void;
+  private onMeasureChange?: (measurement: { length: number; dx: number; dz: number } | null) => void;
   private touches=new Map<number,{x:number;y:number}>();
   private pinchDistance=0;
   private events = new AbortController();
@@ -63,6 +81,9 @@ export class Canvas2D {
     this.project = options.engine.getSnapshot();
     this.floorId = this.project.building.floors[0]?.id;
     this.onSelect = options.onSelect;
+    this.onCursorMove = options.onCursorMove;
+    this.onZoomChange = options.onZoomChange;
+    this.onMeasureChange = options.onMeasureChange;
 
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'mopple-canvas-2d';
@@ -115,6 +136,37 @@ export class Canvas2D {
 
   public resetView() {
     this.centerView();
+    this.onZoomChange?.(Math.round((this.zoom / 45) * 100));
+    this.render();
+  }
+
+  public setToolMode(mode: Canvas2DToolMode) {
+    this.toolMode = mode;
+    if (mode !== 'measure') {
+      this.clearMeasurement();
+    }
+    this.canvas.style.cursor = mode === 'measure' ? 'crosshair' : 'default';
+    this.render();
+  }
+
+  public getToolMode(): Canvas2DToolMode {
+    return this.toolMode;
+  }
+
+  public clearMeasurement() {
+    this.measureStart = null;
+    this.measureEnd = null;
+    this.isMeasuring = false;
+    this.onMeasureChange?.(null);
+    this.render();
+  }
+
+  public setSnapEnabled(enabled: boolean) {
+    this.snapEnabled = enabled;
+  }
+
+  public setGridVisible(visible: boolean) {
+    this.gridVisible = visible;
     this.render();
   }
 
@@ -135,6 +187,7 @@ export class Canvas2D {
     this.zoom = Math.max(this.minZoom, Math.min(this.maxZoom, .85 * Math.min(rect.width / Math.max(1, maxX - minX), usableHeight / Math.max(1, maxZ - minZ))));
     this.panX = rect.width / 2 - (minX + maxX) / 2 * this.zoom;
     this.panY = 70 + usableHeight / 2 - (minZ + maxZ) / 2 * this.zoom;
+    this.onZoomChange?.(Math.round((this.zoom / 45) * 100));
   }
 
   private setZoom(newZoom: number, anchorScreenX: number, anchorScreenY: number) {
@@ -146,6 +199,7 @@ export class Canvas2D {
     this.zoom = clamped;
     this.panX = anchorScreenX - worldAnchor.x * this.zoom;
     this.panY = anchorScreenY - worldAnchor.z * this.zoom;
+    this.onZoomChange?.(Math.round((this.zoom / 45) * 100));
     this.render();
   }
 
@@ -215,6 +269,19 @@ export class Canvas2D {
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
       const world = this.screenToWorld(sx, sy);
+      this.onCursorMove?.(world);
+
+      if (this.isMeasuring && this.measureStart) {
+        const pt = this.snapEnabled && !e.shiftKey
+          ? { x: Math.round(world.x * 10) / 10, z: Math.round(world.z * 10) / 10 }
+          : world;
+        this.measureEnd = pt;
+        const dx = pt.x - this.measureStart.x;
+        const dz = pt.z - this.measureStart.z;
+        this.onMeasureChange?.({ length: Math.hypot(dx, dz), dx, dz });
+        this.render();
+        return;
+      }
 
       this.canvas.setPointerCapture(e.pointerId);
 
@@ -224,6 +291,18 @@ export class Canvas2D {
         this.panStart = { x: e.clientX, y: e.clientY };
         this.panOrigin = { x: this.panX, y: this.panY };
         this.canvas.style.cursor = 'grabbing';
+        return;
+      }
+
+      if (e.button === 0 && this.toolMode === 'measure') {
+        const pt = this.snapEnabled && !e.shiftKey
+          ? { x: Math.round(world.x * 10) / 10, z: Math.round(world.z * 10) / 10 }
+          : world;
+        this.measureStart = pt;
+        this.measureEnd = pt;
+        this.isMeasuring = true;
+        this.onMeasureChange?.({ length: 0, dx: 0, dz: 0 });
+        this.render();
         return;
       }
 
@@ -264,12 +343,14 @@ export class Canvas2D {
         }
 
         // Hit test entities (objects > walls > rooms)
+        this.clickDownPos = { x: e.clientX, y: e.clientY };
+        this.pendingClickObject = false;
         const hit = this.hitTest(world, sx, sy);
         if (hit) {
           this.selected = hit;
-          this.onSelect?.(hit);
-
           if (hit.type === 'object') {
+            this.onSelect?.(hit);
+            this.pendingClickObject = true;
             const obj = this.project.interior.objects.find(o => o.id === hit.id);
             if (obj) {
               this.isDraggingObject = true;
@@ -277,6 +358,8 @@ export class Canvas2D {
               this.dragObjectStartPos = { ...obj.position };
               this.dragPointerStartWorld = { ...world };
             }
+          } else {
+            this.onSelect?.(hit, { clientX: e.clientX, clientY: e.clientY });
           }
         } else {
           // Clicked empty void
@@ -298,8 +381,27 @@ export class Canvas2D {
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
       const world = this.screenToWorld(sx, sy);
+      this.onCursorMove?.(world);
+
+      if (this.isMeasuring && this.measureStart) {
+        const pt = this.snapEnabled && !e.shiftKey
+          ? { x: Math.round(world.x * 10) / 10, z: Math.round(world.z * 10) / 10 }
+          : world;
+        this.measureEnd = pt;
+        const dx = pt.x - this.measureStart.x;
+        const dz = pt.z - this.measureStart.z;
+        this.onMeasureChange?.({ length: Math.hypot(dx, dz), dx, dz });
+        this.render();
+        return;
+      }
 
       // Panning
+      if (this.isMeasuring) {
+        this.isMeasuring = false;
+        this.render();
+        return;
+      }
+
       if (this.isPanning) {
         this.panX = this.panOrigin.x + (e.clientX - this.panStart.x);
         this.panY = this.panOrigin.y + (e.clientY - this.panStart.y);
@@ -314,8 +416,8 @@ export class Canvas2D {
           const dx = world.x - this.rotateOrigin.x;
           const dz = world.z - this.rotateOrigin.z;
           let angle = Math.atan2(dx, dz);
-          // Snap to 15 degrees unless Shift is held
-          if (!e.shiftKey) {
+          // Snap to 15 degrees unless Shift is held and snap is on
+          if (this.snapEnabled && !e.shiftKey) {
             const step = Math.PI / 12;
             angle = Math.round(angle / step) * step;
           }
@@ -329,9 +431,10 @@ export class Canvas2D {
       if (this.isDraggingWallHandle && this.selected?.type === 'wall' && this.dragWallHandle) {
         const wall = this.project.building.walls.find(w => w.id === this.selected?.id);
         if (wall) {
+          const useSnap = this.snapEnabled && !e.shiftKey;
           const snapWorld = {
-            x: e.shiftKey ? world.x : Math.round(world.x * 10) / 10,
-            z: e.shiftKey ? world.z : Math.round(world.z * 10) / 10,
+            x: useSnap ? Math.round(world.x * 10) / 10 : world.x,
+            z: useSnap ? Math.round(world.z * 10) / 10 : world.z,
           };
           if (this.dragWallHandle === 'start') {
             wall.start = snapWorld;
@@ -351,7 +454,7 @@ export class Canvas2D {
         let targetZ = this.dragObjectStartPos.z + dz;
 
         // Snap to 0.1m grid unless Shift is held
-        if (!e.shiftKey) {
+        if (this.snapEnabled && !e.shiftKey) {
           targetX = Math.round(targetX * 10) / 10;
           targetZ = Math.round(targetZ * 10) / 10;
         }
@@ -376,6 +479,12 @@ export class Canvas2D {
       if (e.type === 'pointercancel') { this.isPanning = this.isDraggingObject = this.isRotatingObject = this.isDraggingWallHandle = false; this.activeDraggedObject = null; this.project = this.engine.getSnapshot(); this.render(); return; }
       if (this.canvas.hasPointerCapture(e.pointerId)) {
         this.canvas.releasePointerCapture(e.pointerId);
+      }
+
+      if (this.isMeasuring) {
+        this.isMeasuring = false;
+        this.render();
+        return;
       }
 
       if (this.isPanning) {
@@ -419,9 +528,15 @@ export class Canvas2D {
         }
       }
 
+      if (this.pendingClickObject && this.selected?.type === 'object') {
+        const moved = Math.hypot(e.clientX - this.clickDownPos.x, e.clientY - this.clickDownPos.y);
+        if (moved < 6) this.onSelect?.(this.selected, { clientX: e.clientX, clientY: e.clientY });
+      }
+      this.pendingClickObject = false;
       this.render();
     };
 
+    this.canvas.addEventListener('pointerleave', () => this.onCursorMove?.(null));
     this.canvas.addEventListener('pointerup', finishPointer);
     this.canvas.addEventListener('pointercancel', finishPointer);
   }
@@ -483,13 +598,15 @@ export class Canvas2D {
     const w = canvas.width / this.dpr;
     const h = canvas.height / this.dpr;
 
-    // Void background
+    // Drafting paper background (design-visual Vellum)
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#0a0d0c';
+    ctx.fillStyle = '#f6f6f4';
     ctx.fillRect(0, 0, w, h);
 
     // Draw grid
-    this.drawGrid(w, h);
+    if (this.gridVisible) {
+      this.drawGrid(w, h);
+    }
 
     // Save context for world transform
     ctx.save();
@@ -507,7 +624,7 @@ export class Canvas2D {
 
     ctx.restore();
 
-    // 4. Draw Selected Handles & HUD Overlay (in screen space)
+    // 4. Draw Selected Handles, Tape Measure & HUD Overlay (in screen space)
     this.drawOverlays();
   }
 
@@ -524,7 +641,7 @@ export class Canvas2D {
 
     // Minor grid (0.2m) if zoomed in enough
     if (this.zoom > 35) {
-      ctx.strokeStyle = '#111714';
+      ctx.strokeStyle = '#ebebea';
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let x = Math.floor(topLeft.x * 5) / 5; x <= maxX; x += 0.2) {
@@ -539,7 +656,7 @@ export class Canvas2D {
     }
 
     // Major grid (1m)
-    ctx.strokeStyle = '#1a241f';
+    ctx.strokeStyle = '#d0d0c8';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = minX; x <= maxX; x++) {
@@ -555,7 +672,7 @@ export class Canvas2D {
     // Origin crosshair (0,0)
     const ox = this.panX;
     const oy = this.panY;
-    ctx.strokeStyle = '#32483d';
+    ctx.strokeStyle = '#57584b';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(ox - 8, oy); ctx.lineTo(ox + 8, oy);
@@ -565,16 +682,16 @@ export class Canvas2D {
     // Scale meter badge (bottom-left)
     const scaleBarMeters = 2;
     const scaleBarPx = scaleBarMeters * this.zoom;
-    ctx.fillStyle = '#627a72';
-    ctx.font = '11px sans-serif';
-    ctx.fillText(`${scaleBarMeters}m`, 24, h - 28);
-    ctx.strokeStyle = '#627a72';
-    ctx.lineWidth = 2;
+    ctx.fillStyle = '#6d6e5e';
+    ctx.font = '500 11px "IBM Plex Mono", monospace';
+    ctx.fillText(`${scaleBarMeters} m`, 20, h - 42);
+    ctx.strokeStyle = '#2c2c26';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(24, h - 20);
-    ctx.lineTo(24 + scaleBarPx, h - 20);
-    ctx.moveTo(24, h - 24); ctx.lineTo(24, h - 16);
-    ctx.moveTo(24 + scaleBarPx, h - 24); ctx.lineTo(24 + scaleBarPx, h - 16);
+    ctx.moveTo(20, h - 34);
+    ctx.lineTo(20 + scaleBarPx, h - 34);
+    ctx.moveTo(20, h - 38); ctx.lineTo(20, h - 30);
+    ctx.moveTo(20 + scaleBarPx, h - 38); ctx.lineTo(20 + scaleBarPx, h - 30);
     ctx.stroke();
   }
 
@@ -596,12 +713,19 @@ export class Canvas2D {
       ctx.closePath();
 
       ctx.fillStyle = isSelected
-        ? 'rgba(168, 232, 210, 0.12)'
+        ? 'rgba(232, 231, 217, 0.85)'
         : isHovered
-        ? 'rgba(255, 255, 255, 0.05)'
-        : (this.project.materials.find(m => m.id === room.materials?.floor)?.color ?? '#1c2621');
-      ctx.globalAlpha = isSelected || isHovered ? 1 : .22;
-      ctx.fill(); ctx.globalAlpha = 1;
+        ? 'rgba(44, 44, 38, 0.06)'
+        : (this.project.materials.find(m => m.id === room.materials?.floor)?.color ?? '#ffffff');
+      ctx.globalAlpha = isSelected || isHovered ? 1 : 0.34;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      if (isSelected) {
+        ctx.strokeStyle = '#2c2c26';
+        ctx.lineWidth = 0.045;
+        ctx.stroke();
+      }
 
       // Room tag in center
       const xs = poly.map(v => v.x), zs = poly.map(v => v.z);
@@ -614,14 +738,14 @@ export class Canvas2D {
       ctx.scale(1 / this.zoom, 1 / this.zoom);
 
       ctx.textAlign = 'center';
-      ctx.font = '600 13px Inter, -apple-system, sans-serif';
-      ctx.fillStyle = isSelected ? '#a8e8d2' : '#e0e6e3';
+      ctx.font = '500 12px "IBM Plex Mono", monospace';
+      ctx.fillStyle = isSelected ? '#000000' : '#2c2c26';
       const labelWidth=Math.max(16,(Math.max(...xs)-Math.min(...xs))*this.zoom-12);
       const labelHeight=(Math.max(...zs)-Math.min(...zs))*this.zoom;
       ctx.fillText(room.name, 0, labelHeight<36 ? 4 : -3, labelWidth);
 
-      ctx.font = '400 11px Inter, -apple-system, sans-serif';
-      ctx.fillStyle = isSelected ? '#86bda9' : '#889e94';
+      ctx.font = '400 11px "IBM Plex Mono", monospace';
+      ctx.fillStyle = isSelected ? '#57584b' : '#6d6e5e';
       if(labelHeight>=36)ctx.fillText(`${area.toFixed(1)} m²`, 0, 13, labelWidth);
 
       ctx.restore();
@@ -645,7 +769,7 @@ export class Canvas2D {
       ctx.rotate(angle);
 
       // Main wall stroke & fill
-      ctx.fillStyle = isSelected ? '#a8e8d2' : isHovered ? '#cad8d2' : '#7b9186';
+      ctx.fillStyle = isSelected ? '#000000' : isHovered ? '#57584b' : '#2c2c26';
       ctx.fillRect(0, -wall.thickness / 2, len, wall.thickness);
 
       // Openings on this wall
@@ -655,12 +779,11 @@ export class Canvas2D {
       // Cutout and draw doors
       for (const door of doors) {
         const doorX = len * door.position - door.width / 2;
-        // Cutout background
-        ctx.fillStyle = '#0a0d0c';
+        ctx.fillStyle = '#f6f6f4';
         ctx.fillRect(doorX, -wall.thickness / 2 - 0.01, door.width, wall.thickness + 0.02);
 
         // Door leaf (swing open 90 degrees)
-        ctx.strokeStyle = '#a8e8d2';
+        ctx.strokeStyle = '#57584b';
         ctx.lineWidth = 0.03;
         ctx.beginPath();
         ctx.moveTo(doorX, -wall.thickness / 2);
@@ -678,13 +801,12 @@ export class Canvas2D {
       // Cutout and draw windows
       for (const win of windows) {
         const winX = len * win.position - win.width / 2;
-        // Window opening cutout
-        ctx.fillStyle = '#0a0d0c';
+        ctx.fillStyle = '#f6f6f4';
         ctx.fillRect(winX, -wall.thickness / 2 - 0.01, win.width, wall.thickness + 0.02);
 
         // Glass double lines
-        ctx.strokeStyle = '#71bcdb';
-        ctx.lineWidth = 0.02;
+        ctx.strokeStyle = '#aaa674';
+        ctx.lineWidth = 0.024;
         ctx.beginPath();
         ctx.moveTo(winX, -0.03); ctx.lineTo(winX + win.width, -0.03);
         ctx.moveTo(winX, 0.03); ctx.lineTo(winX + win.width, 0.03);
@@ -705,7 +827,7 @@ export class Canvas2D {
   private drawOverlays() {
     const { ctx } = this;
 
-    // Selected object: Figma-style bounding box, dimensions tag, and rotation handle
+    // Selected object: CAD bounding box, dimensions tag, and rotation handle
     if (this.selected?.type === 'object') {
       const obj = this.project.interior.objects.find(o => o.id === this.selected?.id);
       if (obj) {
@@ -719,7 +841,7 @@ export class Canvas2D {
         ctx.rotate(-obj.rotation.y);
 
         // Bounding box
-        ctx.strokeStyle = '#a8e8d2';
+        ctx.strokeStyle = '#000000';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(-hwPx, -hdPx, hwPx * 2, hdPx * 2);
 
@@ -730,24 +852,25 @@ export class Canvas2D {
           [hwPx, hdPx],
           [-hwPx, hdPx],
         ];
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#0a0d0c';
+        ctx.fillStyle = '#fd5321';
+        ctx.strokeStyle = '#001011';
         ctx.lineWidth = 1.5;
         for (const [hx, hy] of handles) {
           ctx.fillRect(hx - 3.5, hy - 3.5, 7, 7);
           ctx.strokeRect(hx - 3.5, hy - 3.5, 7, 7);
         }
 
-        // Rotation stalk & handle (top center)
+        // Rotation stalk & handle
         const stalkLen = 22;
-        ctx.strokeStyle = '#a8e8d2';
+        ctx.strokeStyle = '#001011';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(0, hdPx);
         ctx.lineTo(0, hdPx + stalkLen);
         ctx.stroke();
 
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#fd5321';
+        ctx.strokeStyle = '#001011';
         ctx.beginPath();
         ctx.arc(0, hdPx + stalkLen, 4.5, 0, Math.PI * 2);
         ctx.fill();
@@ -755,13 +878,13 @@ export class Canvas2D {
 
         // Dimension badge
         const dimText = `${footprint.width.toFixed(2)}m × ${footprint.depth.toFixed(2)}m`;
-        ctx.font = '10px Inter, sans-serif';
+        ctx.font = '500 11px "IBM Plex Mono", monospace';
         const textW = ctx.measureText(dimText).width;
-        ctx.fillStyle = 'rgba(16, 22, 19, 0.9)';
-        ctx.fillRect(-textW / 2 - 6, -hdPx - 22, textW + 12, 18);
-        ctx.fillStyle = '#a8e8d2';
+        ctx.fillStyle = '#001011';
+        ctx.fillRect(-textW / 2 - 6, -hdPx - 24, textW + 12, 18);
+        ctx.fillStyle = '#fcfbf8';
         ctx.textAlign = 'center';
-        ctx.fillText(dimText, 0, -hdPx - 9);
+        ctx.fillText(dimText, 0, -hdPx - 11);
 
         ctx.restore();
       }
@@ -774,8 +897,8 @@ export class Canvas2D {
         const sScr = this.worldToScreen(wall.start);
         const eScr = this.worldToScreen(wall.end);
 
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#a8e8d2';
+        ctx.fillStyle = '#fd5321';
+        ctx.strokeStyle = '#001011';
         ctx.lineWidth = 2;
         for (const pt of [sScr, eScr]) {
           ctx.beginPath();
@@ -787,15 +910,56 @@ export class Canvas2D {
         // Length tag in center
         const len = distance(wall.start, wall.end);
         const midScr = { x: (sScr.x + eScr.x) / 2, y: (sScr.y + eScr.y) / 2 };
-        const label = `${len.toFixed(2)}m`;
-        ctx.font = '11px Inter, sans-serif';
+        const label = `${len.toFixed(2)} m`;
+        ctx.font = '500 11px "IBM Plex Mono", monospace';
         const tw = ctx.measureText(label).width;
-        ctx.fillStyle = 'rgba(16, 22, 19, 0.9)';
-        ctx.fillRect(midScr.x - tw / 2 - 5, midScr.y - 18, tw + 10, 16);
-        ctx.fillStyle = '#a8e8d2';
+        ctx.fillStyle = '#001011';
+        ctx.fillRect(midScr.x - tw / 2 - 6, midScr.y - 20, tw + 12, 18);
+        ctx.fillStyle = '#fcfbf8';
         ctx.textAlign = 'center';
-        ctx.fillText(label, midScr.x, midScr.y - 6);
+        ctx.fillText(label, midScr.x, midScr.y - 7);
       }
+    }
+
+    // Interactive CAD Tape Measure overlay
+    if (this.measureStart && this.measureEnd) {
+      const a = this.worldToScreen(this.measureStart);
+      const b = this.worldToScreen(this.measureEnd);
+      const dx = this.measureEnd.x - this.measureStart.x;
+      const dz = this.measureEnd.z - this.measureStart.z;
+      const dist = Math.hypot(dx, dz);
+
+      ctx.save();
+      ctx.strokeStyle = '#001011';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (const pt of [a, b]) {
+        ctx.fillStyle = '#fd5321';
+        ctx.strokeStyle = '#001011';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      const midX = (a.x + b.x) / 2;
+      const midY = (a.y + b.y) / 2;
+      const label = `${dist.toFixed(2)} m  (Δx ${Math.abs(dx).toFixed(2)} · Δz ${Math.abs(dz).toFixed(2)})`;
+      ctx.font = '500 11px "IBM Plex Mono", monospace';
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = '#2c2c26';
+      ctx.fillRect(midX - tw / 2 - 8, midY - 26, tw + 16, 20);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, midX, midY - 12);
+      ctx.restore();
     }
   }
 }

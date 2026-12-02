@@ -1,0 +1,205 @@
+/* dot-design.md — "(dot)connect: Swiss engineering blueprint with a single ember" */
+@import '@fontsource-variable/inter';
+
+:root {
+  color-scheme: light;
+
+  /* Exact dot-design.md color palette */
+  --color-bone-canvas: #fcfbf8;
+  --color-charcoal-ink: #001011;
+  --color-smoke-veil: #0f1e1f;
+  --color-ash-layer: #ededea;
+  --color-mist-border: #c1c4c2;
+  --color-ember: #fd5321;
+  --color-signal-blue: #007aff;
+
+  /* Compatibility & semantic aliases across pages/editors */
+  --color-vellum: var(--color-bone-canvas);
+  --color-paper: var(--color-bone-canvas);
+  --color-ink: var(--color-charcoal-ink);
+  --color-carbon: var(--color-charcoal-ink);
+  --color-ash-line: var(--color-mist-border);
+  --color-olive-char: var(--color-smoke-veil);
+  --color-lichen: var(--color-smoke-veil);
+  --color-sage: var(--color-smoke-veil);
+  --color-moss: var(--color-mist-border);
+  --color-bone: var(--color-ash-layer);
+  --color-highlighter-yellow: var(--color-ember);
+  --color-khaki-olive: var(--color-mist-border);
+
+  --color-parchment: var(--color-bone-canvas);
+  --color-linen: var(--color-ash-layer);
+  --color-ink-black: var(--color-charcoal-ink);
+  --color-graphite: var(--color-charcoal-ink);
+  --color-charcoal: var(--color-smoke-veil);
+  --color-ash: var(--color-smoke-veil);
+  --color-fog: var(--color-mist-border);
+  --color-mist: var(--color-mist-border);
+  --color-twilight: var(--color-charcoal-ink);
+  --color-dusk: var(--color-smoke-veil);
+  --color-signal-blue-text: var(--color-signal-blue);
+  --color-signal-blue-tint: rgba(0, 122, 255, 0.08);
+  --color-cerulean: var(--color-signal-blue);
+  --color-danger: #c63718;
+  --color-danger-bg: #fdece8;
+  --color-success: #165e3d;
+  --color-success-bg: #e7f3ec;
+  --color-warning: #8f4700;
+  --color-warning-bg: #fdf1e6;
+
+  /* Surface tokens */
+  --surface-bone-canvas: var(--color-bone-canvas);
+  --surface-ash-layer: var(--color-ash-layer);
+  --surface-smoke-veil: var(--color-smoke-veil);
+  --surface-ember: var(--color-ember);
+  --surface-vellum: var(--color-bone-canvas);
+  --surface-parchment-canvas: var(--color-bone-canvas);
+  --surface-paper: var(--color-bone-canvas);
+  --surface-paper-card: var(--color-ash-layer);
+  --surface-linen-wash: var(--color-ash-layer);
+  --surface-carbon: var(--color-charcoal-ink);
+  --surface-highlighter: var(--color-ember);
+  --surface-bone: var(--color-ash-layer);
+
+  /* Typography — AeonikPro with Inter Variable geometric sans substitute + OpenType alternates */
+  --font-aeonikpro: 'AeonikPro', 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-dotconnect: 'DotConnect', 'AeonikPro', 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font-dotconnect);
+  --font-ppmondwest: var(--font-dotconnect);
+  --font-sans: var(--font-aeonikpro);
+  --font-af: var(--font-aeonikpro);
+  --font-mono: var(--font-aeonikpro);
+  --font-features-dot: "dlig" on, "ss02" on, "ss08" on;
+
+  /* Type scale (dot-design.md) */
+  --text-caption: 16px;
+  --leading-caption: 1.5;
+  --tracking-caption: 0.01em;
+  --text-body: 18px;
+  --leading-body: 1.4;
+  --tracking-body: 0.01em;
+  --text-body-sm: 16px;
+  --leading-body-sm: 1.5;
+  --tracking-body-sm: 0.01em;
+  --text-subheading: 24px;
+  --leading-subheading: 1.4;
+  --tracking-subheading: -0.012em;
+  --text-heading-sm: 32px;
+  --leading-heading-sm: 1.1;
+  --tracking-heading-sm: -0.012em;
+  --text-heading: 36px;
+  --leading-heading: 1.1;
+  --tracking-heading: -0.02em;
+  --text-heading-lg: 72px;
+  --leading-heading-lg: 0.9;
+  --tracking-heading-lg: -0.025em;
+  --text-display-sm: 72px;
+  --leading-display-sm: 0.9;
+  --tracking-display-sm: -0.025em;
+  --text-display: 101px;
+  --leading-display: 0.85;
+  --tracking-display: -0.025em;
+
+  /* Weights */
+  --font-weight-light: 400;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 500;
+
+  /* Spacing (8px base unit) */
+  --spacing-unit: 8px;
+  --spacing-4: 4px;
+  --spacing-8: 8px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --spacing-48: 48px;
+  --spacing-64: 64px;
+  --spacing-72: 72px;
+  --spacing-80: 80px;
+  --spacing-96: 96px;
+  --spacing-160: 160px;
+  --page-max-width: 1200px;
+  --section-gap: 96px;
+  --card-padding: 24px;
+  --element-gap: 24px;
+
+  /* Border Radius — softly rounded (dot-design.md) */
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-2xl-2: 20px;
+  --radius-3xl: 24px;
+  --radius-3xl-2: 28px;
+  --radius-3xl-3: 36px;
+  --radius-3xl-4: 44px;
+  --radius-full: 48px;
+
+  --radius-cards: 20px;
+  --radius-links: 44px;
+  --radius-pills: 48px;
+  --radius-badges: 8px;
+  --radius-images: 20px;
+  --radius-buttons: 24px;
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-nav: 24px;
+  --radius-tags: 8px;
+  --radius-large-surfaces: 20px;
+
+  /* Flat elevation — border & tonal surface shifts only, zero shadows */
+  --shadow-sm: none;
+  --shadow-subtle: none;
+  --shadow-subtle-2: none;
+  --shadow-subtle-3: none;
+  --shadow-sm-2: none;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-move: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-press: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+
+  /* Focus ring */
+  --v2-focus-ring: 0 0 0 2px #fcfbf8, 0 0 0 4px #001011;
+
+  /* App Editor Semantic Mapping */
+  --bg-void: var(--color-bone-canvas);
+  --bg-surface: var(--color-bone-canvas);
+  --bg-surface-elevated: var(--color-ash-layer);
+  --bg-hover: var(--color-ash-layer);
+  --bg-input: var(--color-bone-canvas);
+  --border-subtle: var(--color-mist-border);
+  --border-focus: var(--color-charcoal-ink);
+  --mint: var(--color-charcoal-ink);
+  --mint-dim: var(--color-ash-layer);
+  --text-primary: var(--color-charcoal-ink);
+  --text-secondary: var(--color-smoke-veil);
+  --text-muted: var(--color-smoke-veil);
+  --danger: var(--color-danger);
+  --font: var(--font-aeonikpro);
+
+  /* Legacy surface aliases */
+  --v2-parchment: var(--color-bone-canvas);
+  --v2-paper: var(--color-bone-canvas);
+  --v2-linen: var(--color-ash-layer);
+  --v2-ink: var(--color-charcoal-ink);
+  --v2-graphite: var(--color-charcoal-ink);
+  --v2-charcoal: var(--color-smoke-veil);
+  --v2-ash: var(--color-smoke-veil);
+  --v2-mist: var(--color-mist-border);
+  --v2-twilight: var(--color-charcoal-ink);
+  --v2-dusk: var(--color-smoke-veil);
+  --v2-signal: var(--color-signal-blue);
+  --v2-signal-text: var(--color-signal-blue);
+  --v2-signal-tint: rgba(0, 122, 255, 0.08);
+  --v2-shadow-sm: none;
+  --v2-shadow-md: none;
+  --v2-radius-sm: 12px;
+  --v2-radius-md: 20px;
+}
+
+body, button, input, select, textarea {
+  font-feature-settings: var(--font-features-dot);
+}

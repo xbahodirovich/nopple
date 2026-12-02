@@ -13,12 +13,16 @@ try{
  const page=await context.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'/advanced',{waitUntil:'networkidle'});
+ const ensureExportMenu=async()=>{if(await page.locator('#cad-export-menu').isHidden())await page.locator('#cad-export-toggle').click();};
+ await page.locator('#cad-export-toggle').waitFor({timeout:60000});
+ await ensureExportMenu();
  await page.locator('#export-materials-csv').waitFor({timeout:60000});
  const csv=await Promise.all([page.waitForEvent('download',{timeout:30000}).then(d=>d.suggestedFilename()==='mopple-materials.csv'?d:null),page.click('#export-materials-csv')]).then(([d])=>d).catch(()=>null);
  if(!csv)throw new Error('materials CSV download did not happen'+(errors.length?' | page errors: '+errors.join(' | '):''));
  const csvPath=await csv.path();
  const csvText=await readFile(csvPath,'utf8');
  if(!csvText.startsWith('Rooms\r\nName,Type,Floor'))throw new Error('unexpected CSV header: '+csvText.slice(0,80));
+ await ensureExportMenu();
  const pdf=await Promise.all([page.waitForEvent('download',{timeout:60000}).then(d=>d.suggestedFilename()==='mopple-materials.pdf'?d:null),page.click('#export-materials-pdf')]).then(([d])=>d).catch(()=>null);
  if(!pdf)throw new Error('materials PDF download did not happen'+(errors.length?' | page errors: '+errors.join(' | '):''));
  const pdfPath=await pdf.path();
@@ -26,6 +30,7 @@ try{
  if(!head.startsWith('%PDF'))throw new Error('not a PDF: '+head);
  const size=(await (await import('node:fs/promises')).stat(pdfPath)).size;
  if(size<1000)throw new Error('PDF suspiciously small: '+size);
+ await ensureExportMenu();
  const glb=await Promise.all([page.waitForEvent('download',{timeout:60000}).then(d=>d.suggestedFilename()==='mopple-home.glb'?d:null),page.click('#export-glb')]).then(([d])=>d).catch(()=>null);
  if(!glb)throw new Error('GLB download did not happen'+(errors.length?' | page errors: '+errors.join(' | '):''));
  const glbPath=await glb.path();

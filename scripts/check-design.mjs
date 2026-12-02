@@ -11,7 +11,7 @@ try{
   const context=await browser.newContext({viewport});const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   for(const route of ['landing','editor','brief','gallery','solar','homes','homes-populated','share']){
    if(route==='landing')await page.goto(base,{waitUntil:'networkidle'});
-   if(route==='editor')await page.goto(base+'/editor.html',{waitUntil:'networkidle'});
+   if(route==='editor')await page.goto(base+'/advanced',{waitUntil:'networkidle'});
    if(route==='brief'){await page.locator('#btn-house-brief').click();}
    if(route==='gallery'){await page.locator('#brief-close').click();await page.locator('#btn-open-gallery').click();}
    if(route==='solar'){await page.keyboard.press('Escape');await page.locator('#hud-solar-toggle').click();}

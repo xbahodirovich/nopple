@@ -8,7 +8,11 @@ export interface EngineOptions {
   now?: () => string;
   onSubscriberError?: (error: unknown) => void;
 }
-type Listener = (project: MoppleProject) => void;
+export interface CommitMeta {
+  source: 'operations' | 'import' | 'load' | 'undo' | 'redo';
+  operations?: MoppleOperation[];
+}
+type Listener = (project: MoppleProject, meta?: CommitMeta) => void;
 const nowISO = () => new Date().toISOString();
 const reject = (id: string, message: string): never => { throw new MoppleValidationError([{ path: id, message }]); };
 function find<T extends { id: string }>(items: T[], id: string): T {
@@ -134,7 +138,7 @@ export class MoppleProjectEngine {
       try { listener(); } catch { /* ignore listener errors */ }
     }
   }
-  #commit(project: MoppleProject, recordHistory = true) {
+  #commit(project: MoppleProject, recordHistory = true, meta?: CommitMeta) {
     if (this.#notifying) reject('engine', 'Cannot edit from a notification; schedule a new operation instead');
     if (recordHistory) {
       this.#undoStack.push(this.getSnapshot());
@@ -146,7 +150,7 @@ export class MoppleProjectEngine {
     this.#notifying = true;
     try {
       for (const listener of [...this.#listeners]) {
-        try { listener(this.getSnapshot()); }
+        try { listener(this.getSnapshot(), meta); }
         catch (error) { try { this.#onError(error); } catch { /* Error reporting cannot undo a committed transaction. */ } }
       }
       this.#notifyHistory();
@@ -158,7 +162,7 @@ export class MoppleProjectEngine {
     if (this.#undoStack.length === 0) return false;
     const previous = this.#undoStack.pop()!;
     this.#redoStack.push(this.getSnapshot());
-    this.#commit(previous, false);
+    this.#commit(previous, false, { source: 'undo' });
     return true;
   }
   redo(): boolean {
@@ -166,7 +170,7 @@ export class MoppleProjectEngine {
     if (this.#redoStack.length === 0) return false;
     const next = this.#redoStack.pop()!;
     this.#undoStack.push(this.getSnapshot());
-    this.#commit(next, false);
+    this.#commit(next, false, { source: 'redo' });
     return true;
   }
   clearHistory(): void {
@@ -180,10 +184,10 @@ export class MoppleProjectEngine {
     this.#assertWritable();
     const next = validateProject(input);
     this.#undoStack = []; this.#redoStack = [];
-    this.#commit(next, false);
+    this.#commit(next, false, { source: 'load' });
   }
   importProject(json: string): void {
-    this.#commit(parseProject(json), true);
+    this.#commit(parseProject(json), true, { source: 'import' });
   }
   saveProject(): string { return JSON.stringify(this.#project, null, 2) + '\n'; }
   applyOperations(input: unknown): void {
@@ -194,7 +198,7 @@ export class MoppleProjectEngine {
     if (JSON.stringify(next) === JSON.stringify(this.#project)) return;
     const timestamp = this.#now();
     next.project.updatedAt = Date.parse(timestamp) < Date.parse(next.project.updatedAt) ? next.project.updatedAt : timestamp;
-    this.#commit(validateProject(next));
+    this.#commit(validateProject(next), true, { source: 'operations', operations });
   }
   renameProject(name: string) { this.#run({ type: 'rename_project', name }); }
   scaleInteriorObject(targetId: string, scale: Vector) { this.#run({ type: 'scale_object', targetId, scale }); }

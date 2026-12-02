@@ -20,7 +20,7 @@ try{
  await page.locator('#btn-delivery').click();
  for(const format of ['png','pdf','3d']){const promise=page.waitForEvent('download');await page.locator('#export-'+format).click();const download=await promise;const bytes=await readFile(await download.path());assert.ok(bytes.length>500);if(format==='pdf')assert.equal(bytes.subarray(0,8).toString(),'%PDF-1.4');}
  await page.locator('#delivery-dialog [data-close]').click();
- await page.locator('#share-home').click();await page.waitForFunction(async()=> (await navigator.clipboard.readText()).includes('/share.html'));const link=await page.evaluate(()=>navigator.clipboard.readText());
+ await page.locator('#cad-export-toggle').click();await page.locator('#share-home').click();await page.waitForFunction(async()=> (await navigator.clipboard.readText()).includes('/share.html'));const link=await page.evaluate(()=>navigator.clipboard.readText());
  await page.goto(link,{waitUntil:'networkidle'});assert.equal(await page.locator('#home-name').textContent(),'Alpha acceptance home');await page.locator('canvas').waitFor();assert.equal(await page.locator('#project-title').count(),0);
  for(const perspective of ['cutaway','top','exterior']){await page.locator(`[data-perspective="${perspective}"]`).click();assert.equal(await page.locator(`[data-perspective="${perspective}"]`).getAttribute('aria-pressed'),'true');assert.equal(await page.locator('[data-perspective][aria-pressed="true"]').count(),1);}
  await page.goto(base+'/homes.html',{waitUntil:'networkidle'});assert.equal(await page.locator('.home-row').count(),1);await page.getByRole('button',{name:'Duplicate',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('.home-row').length===2);

@@ -104,3 +104,87 @@ test('AI responses cannot overwrite work made while the request is running', asy
     assert.equal(project.getSnapshot().project.name, 'New work');
   } finally { globalThis.fetch = original; }
 });
+
+test('AI_PATCH_MODE slices large scenes, uses index selection when unselected, and falls back with notice on invalid patch', async () => {
+  const { createCourtyardResidence } = await import('./courtyard.ts');
+  const savedFlag = process.env.AI_PATCH_MODE;
+  process.env.AI_PATCH_MODE = 'true';
+  const original = globalThis.fetch;
+  try {
+    // 1. Large scene without selection -> first call select_focus, second call generate_patch (no fullScene sent)
+    const courtyard = createCourtyardResidence();
+    const eng = new MoppleProjectEngine(courtyard);
+    const targetRoom = courtyard.building.rooms[0];
+    const calls: { patchAction?: string; context?: { mode?: string; fullScene?: unknown; index?: unknown[] } }[] = [];
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { patchAction?: string; context?: { mode?: string; fullScene?: unknown; index?: unknown[] } };
+      calls.push(body);
+      if (body.patchAction === 'select_focus') {
+        return new Response(JSON.stringify({ focusIds: [targetRoom.id] }));
+      }
+      return new Response(JSON.stringify({
+        patch: [{ op: 'update', id: targetRoom.id, set: { style: 'warm nordic' } }],
+      }));
+    }) as typeof fetch;
+
+    const preview = await previewEditWithAi(eng, 'nudge the seating slightly closer to the courtyard');
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].patchAction, 'select_focus');
+    assert.equal(calls[1].patchAction, 'generate_patch');
+    assert.equal(calls[1].context?.mode, 'slice');
+    assert.equal(calls[1].context?.fullScene, undefined);
+    assert.ok(preview.changeDescriptions && preview.changeDescriptions.length === 1);
+    assert.ok(preview.affectedIds?.includes(targetRoom.id));
+
+    // 2. Invalid patch output falls back to legacy whole-project path with a non-blocking notice
+    const smallEng = engine();
+    const sofa = smallEng.getSnapshot().interior.objects.find(o => o.id === 'object_sofa')!;
+    let fallbackCalled = false;
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { patchMode?: boolean };
+      if (body.patchMode) {
+        return new Response(JSON.stringify({ error: 'invalid patch' }), { status: 422 });
+      }
+      fallbackCalled = true;
+      return new Response(JSON.stringify({
+        operations: [{ type: 'move_object', targetId: sofa.id, position: { ...sofa.position, x: sofa.position.x - 0.3 } }],
+      }));
+    }) as typeof fetch;
+
+    const fallbackPreview = await previewEditWithAi(smallEng, 'nudge this item left', { type: 'object', id: sofa.id });
+    assert.equal(fallbackCalled, true);
+    assert.match(fallbackPreview.notice ?? '', /fallback/i);
+  } finally {
+    globalThis.fetch = original;
+    if (savedFlag === undefined) delete process.env.AI_PATCH_MODE; else process.env.AI_PATCH_MODE = savedFlag;
+  }
+});
+
+test('with AI_PATCH_MODE off, previewEditWithAi preserves exact legacy behavior', async () => {
+  const { aiPatchModeClientEnabled } = await import('../editor/ai.ts');
+  const savedFlag = process.env.AI_PATCH_MODE;
+  delete process.env.AI_PATCH_MODE;
+  const original = globalThis.fetch;
+  try {
+    assert.equal(aiPatchModeClientEnabled(), false);
+    const eng = engine();
+    const sofa = eng.getSnapshot().interior.objects.find(o => o.id === 'object_sofa')!;
+    let capturedBody: Record<string, unknown> | undefined;
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({
+        operations: [{ type: 'move_object', targetId: sofa.id, position: { ...sofa.position, x: sofa.position.x - 0.25 } }],
+      }));
+    }) as typeof fetch;
+
+    const preview = await previewEditWithAi(eng, 'nudge this item left', { type: 'object', id: sofa.id });
+    assert.equal(capturedBody?.patchMode, undefined);
+    assert.equal(capturedBody?.mode, 'EDIT');
+    assert.equal(capturedBody?.selectedId, sofa.id);
+    assert.equal(preview.patchOps, undefined);
+    assert.equal(preview.changeDescriptions, undefined);
+  } finally {
+    globalThis.fetch = original;
+    if (savedFlag === undefined) delete process.env.AI_PATCH_MODE; else process.env.AI_PATCH_MODE = savedFlag;
+  }
+});
