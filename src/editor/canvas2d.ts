@@ -852,8 +852,8 @@ export class Canvas2D {
           [hwPx, hdPx],
           [-hwPx, hdPx],
         ];
-        ctx.fillStyle = '#fff347';
-        ctx.strokeStyle = '#2c2c26';
+        ctx.fillStyle = '#fd5321';
+        ctx.strokeStyle = '#001011';
         ctx.lineWidth = 1.5;
         for (const [hx, hy] of handles) {
           ctx.fillRect(hx - 3.5, hy - 3.5, 7, 7);
@@ -862,15 +862,15 @@ export class Canvas2D {
 
         // Rotation stalk & handle
         const stalkLen = 22;
-        ctx.strokeStyle = '#2c2c26';
+        ctx.strokeStyle = '#001011';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(0, hdPx);
         ctx.lineTo(0, hdPx + stalkLen);
         ctx.stroke();
 
-        ctx.fillStyle = '#fff347';
-        ctx.strokeStyle = '#2c2c26';
+        ctx.fillStyle = '#fd5321';
+        ctx.strokeStyle = '#001011';
         ctx.beginPath();
         ctx.arc(0, hdPx + stalkLen, 4.5, 0, Math.PI * 2);
         ctx.fill();
@@ -880,9 +880,9 @@ export class Canvas2D {
         const dimText = `${footprint.width.toFixed(2)}m × ${footprint.depth.toFixed(2)}m`;
         ctx.font = '500 11px "IBM Plex Mono", monospace';
         const textW = ctx.measureText(dimText).width;
-        ctx.fillStyle = '#2c2c26';
+        ctx.fillStyle = '#001011';
         ctx.fillRect(-textW / 2 - 6, -hdPx - 24, textW + 12, 18);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#fcfbf8';
         ctx.textAlign = 'center';
         ctx.fillText(dimText, 0, -hdPx - 11);
 
@@ -897,8 +897,8 @@ export class Canvas2D {
         const sScr = this.worldToScreen(wall.start);
         const eScr = this.worldToScreen(wall.end);
 
-        ctx.fillStyle = '#fff347';
-        ctx.strokeStyle = '#2c2c26';
+        ctx.fillStyle = '#fd5321';
+        ctx.strokeStyle = '#001011';
         ctx.lineWidth = 2;
         for (const pt of [sScr, eScr]) {
           ctx.beginPath();
@@ -913,9 +913,9 @@ export class Canvas2D {
         const label = `${len.toFixed(2)} m`;
         ctx.font = '500 11px "IBM Plex Mono", monospace';
         const tw = ctx.measureText(label).width;
-        ctx.fillStyle = '#2c2c26';
+        ctx.fillStyle = '#001011';
         ctx.fillRect(midScr.x - tw / 2 - 6, midScr.y - 20, tw + 12, 18);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#fcfbf8';
         ctx.textAlign = 'center';
         ctx.fillText(label, midScr.x, midScr.y - 7);
       }
@@ -930,7 +930,7 @@ export class Canvas2D {
       const dist = Math.hypot(dx, dz);
 
       ctx.save();
-      ctx.strokeStyle = '#2c2c26';
+      ctx.strokeStyle = '#001011';
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
@@ -940,8 +940,8 @@ export class Canvas2D {
       ctx.setLineDash([]);
 
       for (const pt of [a, b]) {
-        ctx.fillStyle = '#fff347';
-        ctx.strokeStyle = '#2c2c26';
+        ctx.fillStyle = '#fd5321';
+        ctx.strokeStyle = '#001011';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);

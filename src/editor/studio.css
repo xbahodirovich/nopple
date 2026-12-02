@@ -1,32 +1,32 @@
-/* design-v2 — Pro CAD Workstation layout & technical drafting surface (/advanced) */
+/* dot-design — Pro CAD Workstation layout & technical drafting surface (/advanced & /editor CAD mode) */
 :root {
-  --text-muted: var(--color-ash, #646464);
-  --border-subtle: var(--color-mist, #dee2de);
+  --text-muted: var(--color-ash, #4a4b48);
+  --border-subtle: var(--color-mist, #c1c4c2);
 }
 
-.change-list { margin:16px 0 0; padding-left:20px; display:grid; gap:6px; font-size:13px; color:var(--text-primary); }
-.studio-notice { margin-top:12px; padding:10px 12px; border-radius:8px; border:1px solid var(--color-mist, #c1c4c2); background:var(--color-bone, #ededea); color:var(--text-primary); font-size:12px; line-height:1.45; }
+.change-list { margin: 16px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; color: var(--text-primary); }
+.studio-notice { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-tags, 8px); border: 1px solid var(--color-mist, #c1c4c2); background: var(--color-bone, #ededea); color: var(--text-primary); font-size: 12px; line-height: 1.45; }
 
 body {
   scrollbar-color: var(--color-fog) var(--color-parchment);
-  background: var(--color-parchment);
-  color: var(--color-ink-black);
+  background: var(--color-parchment, #fcfbf8);
+  color: var(--color-ink-black, #001011);
 }
 
 ::selection {
-  color: var(--color-ink-black);
-  background: rgba(65, 161, 207, 0.18);
+  color: #fcfbf8;
+  background: rgba(253, 83, 33, 0.22);
 }
 
-input, textarea { caret-color: var(--color-ink-black); }
+input, textarea { caret-color: var(--color-ink-black, #001011); }
 
 /* Top CAD Menu Bar */
 .top-bar {
   height: 54px;
   flex-shrink: 0;
   padding: 6px 14px;
-  background: var(--color-paper);
-  border-bottom: 1px solid var(--color-mist);
+  background: var(--color-paper, #fcfbf8);
+  border-bottom: 1px solid var(--color-mist, #c1c4c2);
   gap: 12px;
 }
 
@@ -36,37 +36,91 @@ input, textarea { caret-color: var(--color-ink-black); }
   flex-shrink: 0;
   white-space: nowrap;
   font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  color: var(--color-graphite);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  color: var(--color-graphite, #001011);
 }
 
 .brand-badge {
   font-size: 10px;
   letter-spacing: 0.06em;
-  padding: 3px 7px;
-  border-radius: 4px;
-  border: 1px solid var(--color-mist);
-  background: var(--color-linen);
-  color: var(--color-twilight);
+  padding: 3px 8px;
+  border-radius: var(--radius-tags, 8px);
+  border: 1px solid var(--color-mist, #c1c4c2);
+  background: var(--color-linen, #ededea);
+  color: var(--color-ink-black, #001011);
   font-weight: 600;
+}
+
+/* Unified Workspace Mode Switch (Simple | Pro CAD) */
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: var(--radius-buttons, 24px);
+  background: var(--color-linen, #ededea);
+  border: 1px solid var(--color-mist, #c1c4c2);
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.mode-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-ash, #4a4b48);
+  border-radius: var(--radius-buttons, 24px);
+  padding: 5px 12px;
+  min-height: 28px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mode-btn[aria-pressed="true"] {
+  background: var(--color-ink-black, #001011);
+  color: var(--color-parchment, #fcfbf8);
+  border-color: var(--color-ink-black, #001011);
+}
+
+#btn-delivery {
+  background: var(--color-ember, #fd5321);
+  border-color: var(--color-ember, #fd5321);
+  color: var(--color-parchment, #fcfbf8);
+}
+
+#btn-delivery:hover {
+  background: var(--color-ember-dark, #e34314);
+  border-color: var(--color-ember-dark, #e34314);
+  color: var(--color-parchment, #fcfbf8);
+}
+
+#btn-ai-submit {
+  background: var(--color-ink-black, #001011);
+  border-color: var(--color-ink-black, #001011);
+  color: var(--color-parchment, #fcfbf8);
+}
+
+#btn-ai-submit:hover {
+  background: var(--color-smoke-veil, #0f1e1f);
+  border-color: var(--color-smoke-veil, #0f1e1f);
 }
 
 .project-title-input {
   font-size: 13px;
   font-weight: 500;
   max-width: 170px;
-  color: var(--color-ink-black);
+  color: var(--color-ink-black, #001011);
   border-bottom: 1px solid transparent;
   border-radius: 0;
   background: transparent;
 }
 .project-title-input:hover,
 .project-title-input:focus {
-  background: var(--color-linen);
-  border-color: var(--color-mist);
-  border-bottom-color: var(--color-charcoal);
+  background: var(--color-linen, #ededea);
+  border-color: var(--color-mist, #c1c4c2);
+  border-bottom-color: var(--color-ink-black, #001011);
 }
 
 /* CAD Grouped Dropdown Menus (File / Export) */
@@ -85,10 +139,10 @@ input, textarea { caret-color: var(--color-ink-black); }
   z-index: 220;
   min-width: 220px;
   padding: 8px;
-  background: var(--color-paper);
-  border: 1px solid var(--color-mist);
-  border-radius: var(--radius-cards);
-  box-shadow: var(--shadow-subtle);
+  background: var(--color-paper, #fcfbf8);
+  border: 1px solid var(--color-mist, #c1c4c2);
+  border-radius: var(--radius-cards, 20px);
+  box-shadow: none;
   display: grid;
   gap: 2px;
 }
@@ -100,9 +154,9 @@ input, textarea { caret-color: var(--color-ink-black); }
   min-height: 36px;
   padding: 6px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-tags, 8px);
   background: transparent;
-  color: var(--color-charcoal);
+  color: var(--color-charcoal, #4a4b48);
   font: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -110,11 +164,11 @@ input, textarea { caret-color: var(--color-ink-black); }
   text-decoration: none;
   cursor: pointer;
 }
-.cad-popover-item:hover { background: var(--color-linen); color: var(--color-ink-black); }
-.cad-popover-accent { color: var(--color-signal-blue-text); font-weight: 600; }
+.cad-popover-item:hover { background: var(--color-linen, #ededea); color: var(--color-ink-black, #001011); }
+.cad-popover-accent { color: var(--color-signal-blue-text, #007aff); font-weight: 600; }
 
 .cad-popover-sep {
-  border-top: 1px solid var(--color-mist);
+  border-top: 1px solid var(--color-mist, #c1c4c2);
   margin: 4px 0;
 }
 
@@ -125,16 +179,16 @@ input, textarea { caret-color: var(--color-ink-black); }
 }
 
 .view-switcher {
-  background: var(--color-linen);
-  border-color: var(--color-mist);
-  border-radius: var(--radius-buttons);
+  background: var(--color-linen, #ededea);
+  border-color: var(--color-mist, #c1c4c2);
+  border-radius: var(--radius-buttons, 24px);
 }
 
-.view-tab { color: var(--color-ash); border-radius: 6px; }
+.view-tab { color: var(--color-ash, #4a4b48); border-radius: var(--radius-buttons, 24px); }
 .view-tab.active {
-  background: var(--color-paper);
-  color: var(--color-ink-black);
-  border: 1px solid var(--color-mist);
+  background: var(--color-paper, #fcfbf8);
+  color: var(--color-ink-black, #001011);
+  border: 1px solid var(--color-mist, #c1c4c2);
   box-shadow: none;
 }
 
@@ -144,25 +198,23 @@ input, textarea { caret-color: var(--color-ink-black); }
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: var(--color-ash);
+  color: var(--color-ash, #4a4b48);
 }
 .cad-floor-wrap select,
 .cad-quality-wrap select {
   min-height: 32px;
-  padding: 4px 8px;
-  border: 1px solid var(--color-mist);
-  border-radius: 6px;
-  background: var(--color-linen);
-  color: var(--color-ink-black);
+  padding: 4px 10px;
+  border: 1px solid var(--color-mist, #c1c4c2);
+  border-radius: var(--radius-buttons, 24px);
+  background: var(--color-linen, #ededea);
+  color: var(--color-ink-black, #001011);
   font-size: 12px;
   width: auto;
 }
 
-.save-dot { background: var(--color-signal-blue); box-shadow: none; }
+.save-dot { background: var(--color-ember, #fd5321); box-shadow: none; }
 
 .simple-switch-link {
-  border-color: var(--color-twilight);
-  color: var(--color-twilight);
   text-decoration: none;
 }
 
@@ -172,11 +224,11 @@ input, textarea { caret-color: var(--color-ink-black); }
   justify-content: space-between;
   gap: 10px;
   padding: 8px 12px;
-  background: var(--color-linen);
-  border-bottom: 1px solid var(--color-mist);
+  background: var(--color-linen, #ededea);
+  border-bottom: 1px solid var(--color-mist, #c1c4c2);
   font-size: 12px;
   flex-shrink: 0;
-  color: var(--color-ink-black);
+  color: var(--color-ink-black, #001011);
 }
 .mobile-panel-bar { display: flex; align-items: center; gap: 6px; }
 @media (max-width: 760px) { .mobile-studio-notice { display: flex; } }
@@ -185,8 +237,8 @@ input, textarea { caret-color: var(--color-ink-black); }
 .cad-tool-rail {
   width: 56px;
   flex-shrink: 0;
-  background: var(--color-paper);
-  border-right: 1px solid var(--color-mist);
+  background: var(--color-paper, #fcfbf8);
+  border-right: 1px solid var(--color-mist, #c1c4c2);
   padding: 8px 4px;
   display: flex;
   flex-direction: column;
@@ -200,9 +252,9 @@ input, textarea { caret-color: var(--color-ink-black); }
   min-height: 46px;
   padding: 4px 2px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-tags, 8px);
   background: transparent;
-  color: var(--color-ash);
+  color: var(--color-ash, #4a4b48);
   font: inherit;
   font-size: 10px;
   font-weight: 500;
@@ -213,18 +265,18 @@ input, textarea { caret-color: var(--color-ink-black); }
   gap: 3px;
   cursor: pointer;
 }
-.cad-rail-btn:hover { background: var(--color-linen); color: var(--color-ink-black); }
+.cad-rail-btn:hover { background: var(--color-linen, #ededea); color: var(--color-ink-black, #001011); }
 .cad-rail-btn[aria-pressed="true"],
 .cad-rail-btn.active {
-  background: var(--color-bone, #e8e7d9);
-  border-color: var(--color-olive-char, #57584b);
-  color: var(--color-ink, #000000);
-  box-shadow: inset 3px 0 0 var(--color-highlighter-yellow, #fff347);
+  background: var(--color-bone, #ededea);
+  border-color: var(--color-ember, #fd5321);
+  color: var(--color-ink-black, #001011);
+  box-shadow: none;
 }
 
 .cad-rail-sep {
   width: 28px;
-  border-top: 1px solid var(--color-mist);
+  border-top: 1px solid var(--color-mist, #c1c4c2);
   margin: 4px 0;
 }
 
@@ -235,20 +287,21 @@ input, textarea { caret-color: var(--color-ink-black); }
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--color-mist);
-  background: var(--color-paper);
+  border-right: 1px solid var(--color-mist, #c1c4c2);
+  background: var(--color-paper, #fcfbf8);
 }
 
 .studio-brief {
   padding: 14px 16px;
-  border-bottom: 1px solid var(--color-mist);
+  border-bottom: 1px solid var(--color-mist, #c1c4c2);
 }
 .studio-brief h1 {
   font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 400;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
   line-height: 1.2;
-  color: var(--color-graphite);
+  color: var(--color-graphite, #001011);
 }
 .studio-brief-heading {
   display: flex;
@@ -349,10 +402,10 @@ input, textarea { caret-color: var(--color-ink-black); }
 .viewport-hud {
   top: 12px;
   right: 12px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid var(--color-mist);
-  box-shadow: var(--shadow-sm-2);
-  border-radius: var(--radius-buttons);
+  background: var(--color-paper, #fcfbf8);
+  border: 1px solid var(--color-mist, #c1c4c2);
+  box-shadow: none;
+  border-radius: var(--radius-buttons, 24px);
 }
 
 /* CAD Telemetry Status Strip */
@@ -360,60 +413,63 @@ input, textarea { caret-color: var(--color-ink-black); }
   height: 28px;
   flex-shrink: 0;
   padding: 0 12px;
-  background: var(--color-paper);
-  border-top: 1px solid var(--color-mist);
+  background: var(--color-paper, #fcfbf8);
+  border-top: 1px solid var(--color-mist, #c1c4c2);
   display: flex;
   align-items: center;
   gap: 18px;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  color: var(--color-ash);
+  color: var(--color-ash, #4a4b48);
 }
-.cad-statusbar span:last-child { margin-left: auto; font-weight: 600; color: var(--color-twilight); }
+.cad-statusbar span:last-child { margin-left: auto; font-weight: 600; color: var(--color-ink-black, #001011); }
 
 /* Right Parametric CAD Inspector */
 .panel-properties {
   width: 268px;
-  background: var(--color-paper);
-  border-left: 1px solid var(--color-mist);
+  background: var(--color-paper, #fcfbf8);
+  border-left: 1px solid var(--color-mist, #c1c4c2);
 }
-.panel-properties .panel-title { font-size: 11px; color: var(--color-twilight); }
+.panel-properties .panel-title { font-size: 11px; color: var(--color-ink-black, #001011); }
 .panel-properties .input-text,
 .panel-properties .input-select,
 .panel-properties .input-number {
   min-height: 34px;
-  background: var(--color-linen);
-  border: 1px solid var(--color-mist);
-  color: var(--color-ink-black);
-  border-radius: 6px;
+  background: var(--color-linen, #ededea);
+  border: 1px solid var(--color-mist, #c1c4c2);
+  color: var(--color-ink-black, #001011);
+  border-radius: var(--radius-buttons, 24px);
+  padding: 6px 10px;
   font-variant-numeric: tabular-nums;
 }
 .panel-properties .input-text:focus,
 .panel-properties .input-select:focus,
 .panel-properties .input-number:focus {
-  border-color: var(--color-signal-blue);
+  border-color: var(--color-signal-blue, #007aff);
 }
 
 /* Solar HUD in Light CAD Theme */
 .solar-floating-hud {
-  background: var(--color-paper);
-  border: 1px solid var(--color-mist);
-  box-shadow: var(--shadow-subtle);
-  color: var(--color-ink-black);
+  background: var(--color-paper, #fcfbf8);
+  border: 1px solid var(--color-mist, #c1c4c2);
+  border-radius: var(--radius-cards, 20px);
+  box-shadow: none;
+  color: var(--color-ink-black, #001011);
 }
 .solar-hud-header {
-  background: var(--color-linen);
-  border-bottom: 1px solid var(--color-mist);
+  background: var(--color-linen, #ededea);
+  border-bottom: 1px solid var(--color-mist, #c1c4c2);
 }
 .solar-btn-icon, .solar-pill-btn {
-  background: var(--color-paper);
-  border: 1px solid var(--color-mist);
-  color: var(--color-charcoal);
+  background: var(--color-paper, #fcfbf8);
+  border: 1px solid var(--color-mist, #c1c4c2);
+  color: var(--color-charcoal, #4a4b48);
+  border-radius: var(--radius-buttons, 24px);
 }
-.solar-range { accent-color: var(--color-signal-blue); background: var(--color-linen); }
-.clock-time { color: var(--color-signal-blue-text); }
-.clock-period { background: var(--color-signal-blue-tint); color: var(--color-signal-blue-text); }
-.solar-metrics-grid { background: var(--color-linen); border-color: var(--color-mist); }
+.solar-range { accent-color: var(--color-ember, #fd5321); background: var(--color-linen, #ededea); }
+.clock-time { color: var(--color-ink-black, #001011); }
+.clock-period { background: var(--color-signal-blue-tint, rgba(0, 122, 255, 0.08)); color: var(--color-signal-blue-text, #007aff); }
+.solar-metrics-grid { background: var(--color-linen, #ededea); border-color: var(--color-mist, #c1c4c2); border-radius: var(--radius-tags, 8px); }
 
 /* Architecture Toolbar & Measurement Schedule */
 .canvas-pane { container-type: inline-size; }
@@ -428,14 +484,14 @@ input, textarea { caret-color: var(--color-ink-black); }
   gap: 0;
   width: min(450px, 100%);
   padding: 6px 8px;
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid var(--color-mist);
-  border-radius: 10px;
-  box-shadow: var(--shadow-sm-2);
+  background: var(--color-paper, #fcfbf8);
+  border: 1px solid var(--color-mist, #c1c4c2);
+  border-radius: var(--radius-cards, 20px);
+  box-shadow: none;
 }
 .architecture-toolbar .scene-control { gap: 2px; padding: 4px 10px; min-width: 0; }
-.scene-control + .scene-control { border-left: 1px solid var(--color-mist); }
-.scene-control > span { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--color-ash); }
+.scene-control + .scene-control { border-left: 1px solid var(--color-mist, #c1c4c2); }
+.scene-control > span { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--color-ash, #4a4b48); }
 .architecture-toolbar svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 .architecture-toolbar .scene-control select {
   appearance: none;
@@ -443,8 +499,8 @@ input, textarea { caret-color: var(--color-ink-black); }
   min-height: 28px;
   padding: 0 18px 0 0;
   border: 0;
-  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23444141' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right center / 14px;
-  color: var(--color-ink-black);
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23001011' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right center / 14px;
+  color: var(--color-ink-black, #001011);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -454,29 +510,29 @@ input, textarea { caret-color: var(--color-ink-black); }
   gap: 6px;
   margin: 0 4px 0 10px;
   padding: 8px 10px;
-  border: 1px solid var(--color-mist);
-  border-radius: 8px;
+  border: 1px solid var(--color-mist, #c1c4c2);
+  border-radius: var(--radius-buttons, 24px);
   min-height: 36px;
-  color: var(--color-charcoal);
-  background: var(--color-linen);
+  color: var(--color-charcoal, #4a4b48);
+  background: var(--color-linen, #ededea);
   cursor: pointer;
 }
 .dimension-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .dimension-toggle:has(input:checked) {
-  background: var(--color-signal-blue-tint);
-  color: var(--color-signal-blue-text);
-  border-color: var(--color-signal-blue);
+  background: var(--color-signal-blue-tint, rgba(0, 122, 255, 0.08));
+  color: var(--color-signal-blue-text, #007aff);
+  border-color: var(--color-signal-blue, #007aff);
 }
 .architecture-controls .measurement-schedule {
   width: min(450px, 100%);
-  border: 1px solid var(--color-mist);
-  background: var(--color-paper);
-  border-radius: 10px;
+  border: 1px solid var(--color-mist, #c1c4c2);
+  background: var(--color-paper, #fcfbf8);
+  border-radius: var(--radius-cards, 20px);
   margin-top: 6px;
 }
 .architecture-controls .measurement-schedule > summary {
   padding: 8px 12px;
-  color: var(--color-charcoal);
+  color: var(--color-charcoal, #4a4b48);
   font-size: 12px;
   font-weight: 500;
 }
@@ -488,8 +544,8 @@ input, textarea { caret-color: var(--color-ink-black); }
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--color-highlighter-yellow, #fff347);
-  border: 2px solid var(--color-carbon, #2c2c26);
+  background: var(--color-ember, #fd5321);
+  border: 2px solid var(--color-ink-black, #001011);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -502,10 +558,10 @@ input, textarea { caret-color: var(--color-ink-black); }
   transform: translateX(-50%);
   width: min(460px, calc(100% - 32px));
   padding: 14px 16px;
-  border: 1px solid var(--color-carbon, #2c2c26);
-  border-radius: var(--radius-cards, 8px);
-  background: var(--color-paper);
-  color: var(--color-ink-black);
+  border: 1px solid var(--color-ink-black, #001011);
+  border-radius: var(--radius-cards, 20px);
+  background: var(--color-paper, #fcfbf8);
+  color: var(--color-ink-black, #001011);
   box-shadow: none;
 }
 .selection-editor[data-anchored="true"] {
@@ -518,9 +574,9 @@ input, textarea { caret-color: var(--color-ink-black); }
   left: var(--pin-offset-x, 50%);
   width: 10px;
   height: 10px;
-  background: var(--color-paper);
-  border-right: 1px solid var(--color-carbon, #2c2c26);
-  border-bottom: 1px solid var(--color-carbon, #2c2c26);
+  background: var(--color-paper, #fcfbf8);
+  border-right: 1px solid var(--color-ink-black, #001011);
+  border-bottom: 1px solid var(--color-ink-black, #001011);
   transform: translateX(-50%) rotate(45deg);
 }
 .selection-editor[data-anchored="true"][data-placement="above"]::after {
@@ -544,7 +600,7 @@ input, textarea { caret-color: var(--color-ink-black); }
   left: -40%;
   width: 40%;
   height: 3px;
-  background: var(--color-highlighter-yellow, #fff347);
+  background: var(--color-ember, #fd5321);
   animation: cad-progress-sweep 1s ease-in-out infinite;
 }
 .selection-progress {
@@ -553,19 +609,19 @@ input, textarea { caret-color: var(--color-ink-black); }
   gap: 8px;
   padding: 4px 10px;
   margin-bottom: 8px;
-  border-radius: var(--radius-tags, 3px);
-  background: var(--color-bone, #e8e7d9);
-  border: 1px solid var(--color-olive-char, #57584b);
+  border-radius: var(--radius-tags, 8px);
+  background: var(--color-bone, #ededea);
+  border: 1px solid var(--color-mist, #c1c4c2);
   font-size: 11px;
   font-weight: 500;
-  color: var(--color-ink, #000000);
+  color: var(--color-ink-black, #001011);
 }
 .progress-dots { display: inline-flex; gap: 3px; }
 .progress-dots span {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--color-carbon, #2c2c26);
+  background: var(--color-ember, #fd5321);
   animation: cad-dot-pulse 1s ease-in-out infinite;
 }
 .progress-dots span:nth-child(2) { animation-delay: 0.16s; }
@@ -603,11 +659,11 @@ input, textarea { caret-color: var(--color-ink-black); }
 .studio-dialog,
 .brief-dialog,
 .gallery-dialog {
-  color: var(--color-ink-black);
-  background: var(--color-paper);
-  border: 1px solid var(--color-mist);
-  border-radius: var(--radius-large-surfaces);
-  box-shadow: var(--shadow-subtle);
+  color: var(--color-ink-black, #001011);
+  background: var(--color-paper, #fcfbf8);
+  border: 1px solid var(--color-mist, #c1c4c2);
+  border-radius: var(--radius-large-surfaces, 20px);
+  box-shadow: none;
   width: min(1040px, calc(100vw - 32px));
   max-height: calc(100dvh - 36px);
   margin: auto;
@@ -618,16 +674,17 @@ input, textarea { caret-color: var(--color-ink-black); }
 .studio-dialog::backdrop,
 .brief-dialog::backdrop,
 .gallery-dialog::backdrop {
-  background: rgba(23, 23, 23, 0.45);
+  background: rgba(0, 16, 17, 0.45);
 }
 .studio-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
 .studio-dialog-header h2,
 .brief-dialog h2,
 .gallery-titlebar h2 {
   font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 400;
-  color: var(--color-graphite);
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  color: var(--color-graphite, #001011);
 }
 .studio-dialog-header p,
 .studio-help { color: var(--color-ash); font-size: 13px; line-height: 1.5; }

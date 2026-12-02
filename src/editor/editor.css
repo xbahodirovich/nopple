@@ -1,18 +1,18 @@
 :root {
-  --bg-void: var(--color-parchment, #fefffc);
-  --bg-surface: var(--color-paper, #ffffff);
-  --bg-surface-elevated: var(--color-linen, #f9faf7);
-  --bg-hover: var(--color-linen, #f9faf7);
+  --bg-void: var(--color-parchment, #fcfbf8);
+  --bg-surface: var(--color-paper, #fcfbf8);
+  --bg-surface-elevated: var(--color-linen, #ededea);
+  --bg-hover: var(--color-linen, #ededea);
   --motion-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --bg-input: var(--color-linen, #f9faf7);
-  --border-subtle: var(--color-mist, #dee2de);
-  --border-focus: var(--color-signal-blue, #41a1cf);
-  --mint: var(--color-signal-blue-text, #0e6f9e);
-  --mint-dim: var(--color-signal-blue-tint, rgba(65, 161, 207, 0.12));
-  --text-primary: var(--color-ink-black, #171717);
-  --text-secondary: var(--color-charcoal, #444141);
-  --text-muted: var(--color-ash, #646464);
-  --danger: var(--color-danger, #a62b21);
+  --bg-input: var(--color-linen, #ededea);
+  --border-subtle: var(--color-mist, #c1c4c2);
+  --border-focus: var(--color-signal-blue, #007aff);
+  --mint: var(--color-signal-blue-text, #007aff);
+  --mint-dim: var(--color-signal-blue-tint, rgba(0, 122, 255, 0.08));
+  --text-primary: var(--color-ink-black, #001011);
+  --text-secondary: var(--color-charcoal, #4a4b48);
+  --text-muted: var(--color-ash, #4a4b48);
+  --danger: var(--color-danger, #c93722);
   --font: var(--font-af, 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
 }
 
@@ -28,14 +28,20 @@
 
 html, body {
   width: 100%;
-  height: 100%;
-  overflow: hidden;
+  min-height: 100%;
   background-color: var(--bg-void);
   color: var(--text-primary);
   font-family: var(--font);
+  font-feature-settings: "dlig" on, "ss02" on, "ss08" on;
   font-size: 13px;
-  user-select: none;
   -webkit-font-smoothing: antialiased;
+}
+
+html:has(#editor-app):not(:has(#residence)),
+body:has(#editor-app):not(:has(#residence)) {
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
 }
 
 #editor-app {
@@ -45,6 +51,7 @@ html, body {
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  user-select: none;
 }
 
 /* TOP NAVIGATION BAR */
@@ -164,8 +171,7 @@ html, body {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--mint);
-  box-shadow: 0 0 6px var(--mint);
+  background: var(--color-ember, #fd5321);
 }
 
 /* BUTTONS */
@@ -174,26 +180,26 @@ html, body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 12px;
-  border-radius: 6px;
+  padding: 6px 14px;
+  border-radius: var(--radius-buttons, 24px);
   font-family: var(--font);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: none;
+  transition: background-color 150ms var(--motion-out), border-color 150ms var(--motion-out), color 150ms var(--motion-out);
   border: 1px solid transparent;
 }
 
 .btn-primary {
   background: transparent;
-  color: var(--color-signal-blue-text, #0e6f9e);
-  border: 1px solid var(--color-signal-blue, #41a1cf);
+  color: var(--color-signal-blue-text, #007aff);
+  border: 1px solid var(--color-signal-blue, #007aff);
   font-weight: 500;
   box-shadow: none;
 }
 
 .btn-primary:hover {
-  background: var(--color-signal-blue-tint, rgba(65, 161, 207, 0.12));
+  background: var(--color-signal-blue-tint, rgba(0, 122, 255, 0.08));
 }
 
 .btn-secondary {
@@ -393,11 +399,11 @@ html, body {
   right: 0;
   margin-top: 6px;
   min-width: 180px;
-  background: var(--bg-surface-elevated);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  padding: 4px;
-  box-shadow: var(--v2-shadow-md, 0 4px 16px rgba(40, 40, 52, 0.08));
+  border-radius: var(--radius-cards, 20px);
+  padding: 8px;
+  box-shadow: none;
   z-index: 200;
 }
 
@@ -601,11 +607,11 @@ html, body {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(8px);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   padding: 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-buttons, 24px);
+  box-shadow: none;
   z-index: 50;
 }
 
@@ -616,12 +622,11 @@ html, body {
   left: 50%;
   transform: translateX(-50%);
   width: min(640px, calc(100% - 48px));
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(14px);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: var(--radius-cards, 20px);
   padding: 10px 14px;
-  box-shadow: var(--v2-shadow-md, 0 4px 16px rgba(40, 40, 52, 0.08));
+  box-shadow: none;
   z-index: 80;
   display: flex;
   flex-direction: column;
@@ -792,8 +797,7 @@ html, body {
   width: 100%;
   height: 100vh;
   height: 100dvh;
-  background: rgba(23, 23, 23, 0.45);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 16, 17, 0.45);
   z-index: 500;
   align-items: center;
   justify-content: center;
@@ -807,9 +811,9 @@ html, body {
   width: 440px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 16px;
+  border-radius: var(--radius-cards, 20px);
   padding: 24px;
-  box-shadow: var(--shadow-subtle);
+  box-shadow: none;
 }
 
 .modal-title {
@@ -838,12 +842,10 @@ html, body {
   top: 16px;
   right: 16px;
   width: 320px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  box-shadow: var(--v2-shadow-md, 0 4px 16px rgba(40, 40, 52, 0.08));
+  border-radius: var(--radius-cards, 20px);
+  box-shadow: none;
   z-index: 80;
   display: flex;
   flex-direction: column;

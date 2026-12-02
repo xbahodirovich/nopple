@@ -1,8 +1,12 @@
 import { createMeasurementPanel } from './measurement-panel.ts';
 import { initLanguage, normalizeLocalPrompt } from '../i18n/index.ts';
 import '../design-v2-tokens.css';
+import './editor.css';
+import './studio.css';
 import './residence.css';
 import './courtyard-theme.css';
+import '../reference-theme.css';
+import { mountCadWorkstation, renderCadWorkstationHtml, type CadWorkstationHandle } from './cad-workstation.ts';
 import { createArchitecturalPlan } from './architectural-plan.ts';
 import { createSelectionEditor } from './selection-editor.ts';
 import { escapeHtml } from './ui.ts';
@@ -22,8 +26,13 @@ import { shareHome, localHomes, saveHome } from '../alpha/projects.ts';
 import { planCanvas } from '../alpha/exporters.ts';
 import type { MoppleInteriorObject } from '../project/schema.ts';
 
-const homeId = new URLSearchParams(location.search).get('home');
-const key = homeId ? 'mopple_draft_' + homeId : 'mopple_courtyard_studio_v1';
+const routeParams = new URLSearchParams(location.search);
+const homeId = routeParams.get('home');
+const key = homeId
+  ? 'mopple_draft_' + homeId
+  : routeParams.get('source') === 'editor'
+    ? 'mopple_editor_project'
+    : 'mopple_courtyard_studio_v1';
 let initial = (homeId ? localHomes().find(h => h.id === homeId)?.model : undefined) ?? createCourtyardResidence();
 try {
   const saved = localStorage.getItem(key);
@@ -49,8 +58,6 @@ const catalogItems: { kind: MoppleInteriorObject['kind']; label: string; svg: st
   { kind: 'appliance', label: 'Appliance', svg: 'M5 3h14v18H5zM5 9h14M9 6h.01M12 6h.01' },
 ];
 
-const advancedHref = homeId ? `/advanced?home=${encodeURIComponent(homeId)}` : '/advanced?source=courtyard';
-
 $('#residence').innerHTML = `
 <header class="planner-topbar">
   <div class="topbar-left">
@@ -74,7 +81,10 @@ $('#residence').innerHTML = `
 
   <div class="topbar-right">
     <button type="button" id="undo" class="icon-pill" disabled title="Undo change">${icon('M9 5 4 10l5 5 M4 10h9a6 6 0 0 1 0 12')}<span>Undo</span></button>
-    <a class="advanced-link" href="${advancedHref}">Pro CAD ${arrow}</a>
+    <div class="mode-switch" role="group" aria-label="Workspace mode">
+      <button type="button" class="mode-btn" id="mode-simple-btn" data-workspace-mode="simple" aria-pressed="true">Simple</button>
+      <button type="button" class="mode-btn advanced-link" id="mode-cad-btn" data-workspace-mode="cad" aria-pressed="false" title="Switch in-place to Pro CAD Workstation">Pro CAD</button>
+    </div>
 
     <div class="menu-anchor">
       <button type="button" id="share-export-toggle" class="primary-outline" aria-expanded="false" aria-controls="share-export-menu">Share & export ▾</button>
@@ -265,6 +275,7 @@ $('#residence').innerHTML = `
     </aside>
   </div>
 </section>
+<div id="cad-workstation-host" hidden></div>
 
 <dialog id="measures-dialog" class="measures-dialog" aria-labelledby="measure-title">
   <header class="measures-dialog-head">
@@ -836,13 +847,16 @@ const scheduleSave = () => {
   saveDebounceTimer = window.setTimeout(flushSave, SAVE_DEBOUNCE_MS);
 };
 
-engine.subscribe(() => {
+let cadHandle: CadWorkstationHandle | null = null;
+
+engine.subscribe(p => {
+  $('#home-title-badge').textContent = p.project.name;
   scheduleSave();
   updateProperties();
   renderSerial++;
   cardsDirty = cardsRenderedRevision !== engine.revision;
   if (roomThumbRevision !== engine.revision) setRoomThumbStale(true);
-  if (cardsDirty) {
+  if (cardsDirty && !cadHandle) {
     setPreviewCardsStale(true);
     scheduleCardsRefresh();
   }
@@ -1063,6 +1077,59 @@ matchMedia('(max-width:600px)').addEventListener('change', event => {
   requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
 });
 
+const exitProCad = () => {
+  if (!cadHandle) return;
+  cadHandle.flushSave();
+  cadHandle.destroy();
+  cadHandle = null;
+  const host = $('#cad-workstation-host');
+  host.replaceChildren();
+  host.hidden = true;
+  $<HTMLElement>('.planner-topbar').hidden = false;
+  $<HTMLElement>('.design-stage').hidden = false;
+  $('#mode-simple-btn').setAttribute('aria-pressed', 'true');
+  $('#mode-cad-btn').setAttribute('aria-pressed', 'false');
+  const p = engine.getSnapshot();
+  $('#home-title-badge').textContent = p.project.name;
+  const exists =
+    (selection.type === 'room' && p.building.rooms.some(r => r.id === selection.id)) ||
+    (selection.type === 'wall' && p.building.walls.some(w => w.id === selection.id)) ||
+    (selection.type === 'object' && p.interior.objects.some(o => o.id === selection.id));
+  if (!exists && p.building.rooms[0]) {
+    selection = { type: 'room', id: p.building.rooms[0].id };
+  }
+  select(selection);
+  updateProperties();
+  flushSave();
+  requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  if (cardsDirty) scheduleCardsRefresh();
+};
+
+const enterProCad = () => {
+  if (cadHandle) return;
+  closePopovers();
+  flushSave();
+  if (cardsRefreshTimer !== undefined) {
+    clearTimeout(cardsRefreshTimer);
+    cardsRefreshTimer = undefined;
+  }
+  const host = $('#cad-workstation-host');
+  $<HTMLElement>('.planner-topbar').hidden = true;
+  $<HTMLElement>('.design-stage').hidden = true;
+  host.innerHTML = renderCadWorkstationHtml(engine.getSnapshot().project.name);
+  host.hidden = false;
+  cadHandle = mountCadWorkstation({
+    root: host,
+    engine,
+    storageKey: key,
+    ownAutosave: false,
+    onSwitchToSimple: exitProCad,
+  });
+};
+
+$('#mode-cad-btn').onclick = enterProCad;
+$('#mode-simple-btn').onclick = exitProCad;
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) flushSave();
 });
@@ -1071,6 +1138,8 @@ window.addEventListener(
   'pagehide',
   () => {
     flushSave();
+    cadHandle?.destroy();
+    cadHandle = null;
     unbindQuality();
     if (cardsRefreshTimer !== undefined) clearTimeout(cardsRefreshTimer);
     renderSerial++;
@@ -1118,7 +1187,7 @@ $('#ai-setup').onclick = () => {
 $('#close-ai').onclick = () => settings.close();
 settings.querySelector<HTMLInputElement>('#ai-log-consent')?.addEventListener('change', e => setAiLoggingConsent((e.target as HTMLInputElement).checked));
 
-// Carry URL query state (?view=plan|model&tab=finishes|furnish|rooms|prompt&select=room:living)
+// Carry URL query state (?mode=cad&view=plan|model&tab=finishes|furnish|rooms|prompt&select=room:living)
 const entry = new URLSearchParams(location.search);
 const entryView = entry.get('view');
 if (entryView && ['plan', 'split', 'model'].includes(entryView)) {
@@ -1139,6 +1208,9 @@ if (entrySelection) {
   ) {
     select({ type: type as SelectedEntity['type'], id });
   }
+}
+if (entry.get('mode') === 'cad') {
+  enterProCad();
 }
 
 initLanguage();

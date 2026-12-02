@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#fefffc" />
+  <meta name="theme-color" content="#fcfbf8" />
   <title>Nopple Pro CAD — Design your home</title>
   <link rel="icon" type="image/png" href="/nopple-icon.png" />
 </head>
@@ -91,7 +91,10 @@
           </select>
         </div>
 
-        <a href="/editor" class="btn btn-secondary btn-sm simple-switch-link" title="Switch to Planner 5D-style Simple Editor">Editor</a>
+        <div class="mode-switch simple-switch-link" role="group" aria-label="Workspace mode">
+          <button type="button" class="mode-btn" id="switch-to-simple" aria-pressed="false" title="Switch to Simple visual editor">Simple</button>
+          <button type="button" class="mode-btn" aria-pressed="true" title="Pro CAD Workstation">Pro CAD</button>
+        </div>
         <button class="icon-button" id="btn-ai-settings" hidden title="AI settings">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
         </button>
@@ -103,7 +106,7 @@
       <div class="mobile-panel-bar">
         <button type="button" class="btn btn-secondary btn-sm panel-toggle" data-panel="layers-container" aria-controls="layers-container" aria-expanded="false">Layers</button>
         <button type="button" class="btn btn-secondary btn-sm panel-toggle" data-panel="properties-container" aria-controls="properties-container" aria-expanded="false">Properties</button>
-        <a href="/editor" class="btn btn-primary btn-sm">Simple Editor</a>
+        <button type="button" class="btn btn-primary btn-sm" id="mobile-switch-simple">Simple Editor</button>
       </div>
     </div>
 

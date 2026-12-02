@@ -38,7 +38,7 @@ export function createArchitecturalPlan(container:HTMLElement,engine:MoppleProje
   }
   for(const o of p.interior.objects.filter(o=>rooms.some(r=>r.id===o.roomId))){const dim=getFurnitureFootprint(o),g=node('g',{transform:`translate(${o.position.x},${o.position.z}) rotate(${-o.rotation.y*180/Math.PI})`,class:'plan-object'});const color=selected===o.id?'#000000':'#57584b';
    if(o.assetId.includes('tree')||o.assetId.includes('shrub'))node('circle',{r:Math.max(dim.width,dim.depth)/2,fill:'#f6f6f4',stroke:selected===o.id?'#000000':'#6d6e5e','stroke-width':.025},g);
-   else{node('rect',{x:-dim.width/2,y:-dim.depth/2,width:dim.width,height:dim.depth,rx:.05,fill:selected===o.id?'#fff347':'#ffffff',stroke:color,'stroke-width':.035},g);if(['bed','sofa'].includes(o.kind))node('path',{d:`M${-dim.width*.4},${-dim.depth*.28} h${dim.width*.8}`,stroke:color,'stroke-width':.03},g);}
+   else{node('rect',{x:-dim.width/2,y:-dim.depth/2,width:dim.width,height:dim.depth,rx:.05,fill:selected===o.id?'#ededea':'#fcfbf8',stroke:selected===o.id?'#fd5321':color,'stroke-width':selected===o.id?.06:.035},g);if(['bed','sofa'].includes(o.kind))node('path',{d:`M${-dim.width*.4},${-dim.depth*.28} h${dim.width*.8}`,stroke:color,'stroke-width':.03},g);}
    pick(g,'object',o.id,`Select ${o.id.replaceAll('_',' ')}`);
   }
   for(const r of rooms.filter(r=>r.type!=='custom')){const pts=roomPolygon(p,r);const x=(Math.min(...pts.map(v=>v.x))+Math.max(...pts.map(v=>v.x)))/2,z=Math.min(...pts.map(v=>v.z))+(p.building.walls.some(w=>w.id===selected)?1.6:.7);const label=text(`${r.name} · ${polygonArea(pts).toFixed(1)} m²`,x,z,.32);label.setAttribute('pointer-events','none');}
