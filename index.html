@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f6f6f4">
+  <meta name="theme-color" content="#fcfbf8">
   <meta name="description" content="Nopple is a browser-based 3D home editor for interior designers, builders, developers and agents. Show clients the home before it exists.">
   <link rel="icon" href="/nopple-icon.png">
   <meta property="og:title" content="Nopple — The home, before it exists.">
@@ -19,10 +19,11 @@
     <header class="site-header">
       <a class="brand" href="/" aria-label="Nopple home">
         <span class="nav-horizon" aria-hidden="true"></span>
-        <img class="brand-wordmark" src="/logo.png" alt="Nopple" width="132" height="44">
+        <span class="brand-text">(dot)nopple</span>
       </a>
       <nav aria-label="Main navigation">
         <a href="#how-it-works">How it works</a>
+        <a href="#workspaces-title">Workspaces</a>
         <a href="/homes">My homes</a>
         <a href="/advanced">Pro CAD</a>
         <a class="nav-cta" href="/editor">Open Editor</a>
@@ -33,62 +34,60 @@
   <main id="main">
     <section class="opening" aria-labelledby="hero-title">
       <div class="opening-copy">
-        <span class="section-eyebrow">NOPPLE · ARCHITECTURAL EDITION</span>
+        <div class="opening-note">
+          <span class="olive-tag">LOCAL-FIRST · SWISS CAD</span>
+          <span>Works in the browser. Your projects stay on your device.</span>
+        </div>
         <h1 id="hero-title"><span class="hero-line">The home,</span><br><span class="hero-line">before it exists.</span></h1>
-        <p>Nopple is a browser-based 3D home editor for interior designers, builders, developers and agents. Shape the plan, furnish rooms, and let clients walk through the design.</p>
+        <p>Nopple is a browser-based 3D home editor and Pro CAD workstation for designers, builders, developers, and agents. Shape the plan, furnish rooms, and walk clients through the design.</p>
         <div class="hero-actions">
-          <a class="start-button" href="/editor">
+          <a class="start-button arrow-pill" href="/editor">
+            <span class="arrow-circle" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5"/></svg></span>
             <span>Open Editor</span>
           </a>
           <a class="secondary-button" href="/advanced">
             <span>Pro CAD Studio</span>
           </a>
         </div>
-        <div class="opening-note">
-          <span class="olive-tag">LOCAL-FIRST</span>
-          <span>Works in the browser. Your projects stay on your device.</span>
-        </div>
       </div>
 
       <figure class="inspiration-visual" id="demo">
         <div class="stage-toolbar" role="group" aria-label="3D architectural preview mode">
-          <span class="stage-label">3D ASSET / CUTAWAY</span>
+          <span class="stage-label">3D BLUEPRINT / CUTAWAY</span>
           <div class="stage-modes">
             <button type="button" class="stage-mode-btn" data-landing-mode="cutaway" aria-pressed="true">Cutaway 3D</button>
             <button type="button" class="stage-mode-btn" data-landing-mode="blueprint" aria-pressed="false">Blueprint</button>
-            <button type="button" class="stage-mode-btn" data-landing-mode="golden" aria-pressed="false">Golden hour</button>
+            <button type="button" class="stage-mode-btn" data-landing-mode="golden" aria-pressed="false">Ember glow</button>
           </div>
           <span class="stage-hint">Drag to orbit</span>
         </div>
 
         <div class="hero-canvas-stage">
-          <div class="accent-bars accent-bars-left" aria-hidden="true">
-            <span class="bar-yellow bar-lg"></span>
-            <span class="bar-black bar-md"></span>
-          </div>
           <div class="inspiration-frame">
             <img src="/assets/nopple-detail.png" alt="Nopple 3D courtyard residence architectural model" fetchpriority="high" width="1200" height="800">
             <canvas id="landing-3d-canvas" aria-label="Interactive 3D courtyard home model"></canvas>
-          </div>
-          <div class="accent-bars accent-bars-right" aria-hidden="true">
-            <span class="bar-black bar-lg"></span>
-            <span class="bar-yellow bar-sm"></span>
           </div>
         </div>
 
         <figcaption>
           <span>Courtyard residence · interactive 3D maquette</span>
-          <small>Plans. Interiors. 3D walkthroughs.</small>
+          <small>Plans. Interiors. Pro CAD exports.</small>
         </figcaption>
       </figure>
     </section>
 
     <section class="method" id="how-it-works">
-      <div class="royal-divider" aria-hidden="true"><span></span></div>
+      <div class="section-split-header">
+        <div class="section-label">
+          <span class="section-arrow-badge" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5"/></svg></span>
+          <span>workflow</span>
+        </div>
+        <span class="section-number">(01)</span>
+      </div>
+
       <header class="method-heading centered-header">
-        <span class="section-eyebrow">PRODUCT / WORKFLOW</span>
         <h2>From plan to presentation.</h2>
-        <p>Everything runs in the browser — nothing to install.</p>
+        <p>Everything runs locally in your browser — nothing to install.</p>
       </header>
 
       <div class="feature-split">
@@ -112,10 +111,13 @@
             <span class="method-symbol" aria-hidden="true">03</span>
             <div>
               <h3>Share a client link.</h3>
-              <p>Clients explore a read-only 3D home in their own browser, or download DWG/DXF, PDF &amp; GLB sheets.</p>
+              <p>Clients explore a read-only 3D home in their own browser, or download DXF, PDF, and GLB sheets.</p>
             </div>
           </article>
-          <a class="text-action" href="/editor">Try a change in Editor →</a>
+          <a class="arrow-pill" href="/editor">
+            <span class="arrow-circle" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5"/></svg></span>
+            <span>Try in Editor</span>
+          </a>
         </div>
 
         <div class="split-panel-dark" aria-label="In-context 3D editing mockup">
@@ -123,10 +125,10 @@
           <div class="dark-mockup-canvas">
             <div class="mockup-floor-diagram" aria-hidden="true">
               <svg viewBox="0 0 320 140" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <rect x="20" y="18" width="180" height="104" stroke="#57584b" stroke-width="1.2"/>
-                <path d="M20 72h96v50M116 18v54" stroke="#aaab9c" stroke-width="1.2"/>
-                <rect x="216" y="18" width="84" height="104" stroke="#57584b" stroke-width="1.2"/>
-                <circle cx="96" cy="52" r="4" fill="#fff347"/>
+                <rect x="20" y="18" width="180" height="104" stroke="#c1c4c2" stroke-width="1.5"/>
+                <path d="M20 72h96v50M116 18v54" stroke="#ededea" stroke-width="1.5"/>
+                <rect x="216" y="18" width="84" height="104" stroke="#c1c4c2" stroke-width="1.5"/>
+                <circle cx="96" cy="52" r="5" fill="#fd5321"/>
               </svg>
             </div>
             <div class="mockup-chat-bubble">
@@ -135,7 +137,7 @@
                 <span>PRESSED · LIVING ROOM SOFA</span>
               </div>
               <p class="mockup-user-msg">“Make the upholstery warm oat linen and rotate +45°.”</p>
-              <div class="mockup-progress-pill">Applying material pass · revision preview ready</div>
+              <div class="mockup-progress-pill">Applying patch preview · one-step undo ready</div>
             </div>
           </div>
           <a class="ghost-dark-btn" href="/advanced">Inspect Pro CAD →</a>
@@ -144,22 +146,36 @@
     </section>
 
     <section class="atmospheric-band" aria-labelledby="workspaces-title">
+      <div class="section-split-header">
+        <div class="section-label">
+          <span class="section-arrow-badge" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5"/></svg></span>
+          <span>workspaces</span>
+        </div>
+        <span class="section-number">(02)</span>
+      </div>
+
       <header class="centered-header atmospheric-card">
-        <span class="section-eyebrow">TWO DEPTHS / ONE RESIDENCE</span>
         <h2 id="workspaces-title">Simple to browse. Precision to draft.</h2>
-        <p>Both /editor and /advanced open the exact same Courtyard Residence so you can switch workspaces mid-project.</p>
+        <p>Switch seamlessly between Simple Editor and Pro CAD Studio on the exact same live home.</p>
       </header>
 
       <div class="workspace-pair">
-        <article class="workspace-pane workspace-pane-light">
-          <span class="panel-eyebrow">PLANNER MODE · /EDITOR</span>
-          <h3>Simple Editor</h3>
-          <p>Clean 4-tab icon rail, catalog click-to-drop, tactile finish comparisons, and click-anywhere 3D prompt bubbles.</p>
-          <a class="start-button" href="/editor">Open Simple Editor</a>
+        <article class="workspace-pane workspace-pane-light offer-card">
+          <div class="offer-head">
+            <span class="section-arrow-badge" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5"/></svg></span>
+            <h3>Simple Editor</h3>
+          </div>
+          <p>Clean 4-tab icon rail, furniture catalog click-to-drop, tactile finish comparisons, and click-anywhere 3D prompt bubbles.</p>
+          <a class="arrow-pill" href="/editor">
+            <span class="arrow-circle" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5"/></svg></span>
+            <span>Open Simple Editor</span>
+          </a>
         </article>
-        <article class="workspace-pane workspace-pane-dark">
-          <span class="panel-eyebrow panel-eyebrow-dark">WORKSTATION · /ADVANCED</span>
-          <h3>Pro CAD Studio</h3>
+        <article class="workspace-pane workspace-pane-dark offer-card">
+          <div class="offer-head">
+            <span class="section-arrow-badge section-arrow-badge-ember" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5"/></svg></span>
+            <h3>Pro CAD Studio</h3>
+          </div>
           <p>Synchronized 2D/3D drafting, layer outliner, tape measure tool, solar heliodon, and R12 DXF / PDF / GLB exports.</p>
           <a class="ghost-dark-btn" href="/advanced">Open Pro CAD</a>
         </article>
@@ -167,33 +183,48 @@
     </section>
 
     <section class="perspectives">
-      <div class="perspective-copy">
-        <span class="section-eyebrow">VIEWS &amp; SCHEDULES</span>
-        <h2>One design,<br>every view.</h2>
-        <p>Switch between the measured plan, furnished 3D and finishes while you talk with a client.</p>
-        <a class="secondary-button" href="/editor?view=plan">Open the architectural plan →</a>
+      <div class="section-split-header">
+        <div class="section-label">
+          <span class="section-arrow-badge" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5"/></svg></span>
+          <span>views &amp; schedules</span>
+        </div>
+        <span class="section-number">(03)</span>
       </div>
-      <div class="perspective-board">
-        <span class="board-title">WHAT YOU CAN SHOW</span>
-        <a href="/editor?view=plan"><strong>Architecture</strong><span>01 →</span></a>
-        <a href="/editor?view=model"><strong>Interiors &amp; 3D</strong><span>02 →</span></a>
-        <a href="/editor?tab=finishes"><strong>Materials &amp; light</strong><span>03 →</span></a>
-        <a href="/advanced"><strong>CAD drafting &amp; DXF</strong><span>04 →</span></a>
+
+      <div class="perspectives-grid">
+        <div class="perspective-copy">
+          <h2>One design,<br>every view.</h2>
+          <p>Switch between the measured plan, furnished 3D and finishes while you talk with a client.</p>
+          <a class="secondary-button" href="/editor?view=plan">Open architectural plan →</a>
+        </div>
+        <div class="perspective-board">
+          <span class="board-title">WHAT YOU CAN SHOW</span>
+          <a href="/editor?view=plan"><strong>Architecture</strong><span>01 →</span></a>
+          <a href="/editor?view=model"><strong>Interiors &amp; 3D</strong><span>02 →</span></a>
+          <a href="/editor?tab=finishes"><strong>Materials &amp; light</strong><span>03 →</span></a>
+          <a href="/advanced"><strong>CAD drafting &amp; DXF</strong><span>04 →</span></a>
+        </div>
       </div>
     </section>
 
     <section class="closing">
-      <header class="centered-header closing-card">
-        <span class="section-eyebrow">GET STARTED</span>
-        <h2>Ready for your next client?</h2>
-        <p>Open the editor, shape the design, and send clients a link to explore.</p>
-        <div class="hero-actions">
-          <a class="start-button" href="/editor">Open Editor</a>
-          <a class="secondary-button" href="/homes">My Homes</a>
+      <div class="section-split-header">
+        <div class="section-label">
+          <span class="section-arrow-badge" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5"/></svg></span>
+          <span>get started</span>
         </div>
-        <div class="accent-bars accent-bars-inline" aria-hidden="true">
-          <span class="bar-black bar-md"></span>
-          <span class="bar-yellow bar-sm"></span>
+        <span class="section-number">(04)</span>
+      </div>
+
+      <header class="centered-header closing-card">
+        <h2>Ready for your next client?</h2>
+        <p>Open the unified editor, switch between Simple and Pro CAD anytime, and send clients a link to explore.</p>
+        <div class="hero-actions">
+          <a class="arrow-pill" href="/editor">
+            <span class="arrow-circle" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5"/></svg></span>
+            <span>Open Editor</span>
+          </a>
+          <a class="secondary-button" href="/homes">My Homes</a>
         </div>
         <small>Concept design · local editing available now</small>
       </header>
@@ -202,7 +233,7 @@
 
   <footer class="site-footer">
     <div class="footer-colophon">
-      <a class="brand" href="/">NOPPLE</a>
+      <a class="brand" href="/">(dot)nopple</a>
       <p>A little more you, in every room.</p>
       <span>© <span id="year">2026</span> Nopple</span>
       <button type="button" class="replay-intro-btn" id="replay-intro">Replay build</button>

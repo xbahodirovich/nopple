@@ -1,6 +1,3 @@
-import '@fontsource/cormorant-garamond/400.css';
-import '@fontsource/cormorant-garamond/500.css';
-import '@fontsource/cormorant-garamond/600.css';
 import { initLanguage } from './i18n/index.ts';
 import './design-v2-tokens.css';
 import './landing.css';

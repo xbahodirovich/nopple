@@ -10,17 +10,17 @@
  */
 
 export const INTRO_CONFIG = {
-  /** CUSTOMIZE COLORS: Deep royal stage, ivory/gold architectural dots & lines */
+  /** CUSTOMIZE COLORS: dot-design.md Swiss blueprint stage (#001011/#0f1e1f) with Bone Canvas lines & Ember (#fd5321) punctuation */
   colors: {
-    navyTop: 0x0b1026,       // Deep royal navy (#0B1026)
-    navyBottom: 0x050711,    // Near-black horizon (#050711)
-    ivoryLine: 0xf5efe0,     // Ivory structural edge lines (#F5EFE0)
-    warmStoneLine: 0xd6ccb6, // Subtle secondary limestone contours
-    goldPrimary: 0xc9a227,   // Metallic gold trim lines & dots (#C9A227)
-    goldHighlight: 0xf1d98a, // Bright vertex node dots (#F1D98A)
-    windowWarm: 0xffd57e,    // Warm gold interior window glow
-    blueprintCyan: 0x7dd3fc, // Blueprint mode precision CAD lines
-    floorNavy: 0x090e22,     // Faint ground coordinate grid
+    navyTop: 0x0f1e1f,       // Smoke Veil (#0F1E1F)
+    navyBottom: 0x001011,    // Charcoal Ink (#001011)
+    ivoryLine: 0xfcfbf8,     // Bone Canvas structural edge lines (#FCFBF8)
+    warmStoneLine: 0xc1c4c2, // Mist Border subtle secondary contours (#C1C4C2)
+    goldPrimary: 0xfd5321,   // Ember trim lines & particle accents (#FD5321)
+    goldHighlight: 0xff7a52, // Bright Ember vertex node dots
+    windowWarm: 0xfd5321,    // Ember window glow
+    blueprintCyan: 0x007aff, // Signal Blue precision CAD lines (#007AFF)
+    floorNavy: 0x061415,     // Dark Charcoal ground coordinate grid
   },
 
   /** CUSTOMIZE TIMING (seconds): Building sequence runs on every website load/update */
