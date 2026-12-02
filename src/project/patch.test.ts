@@ -109,7 +109,10 @@ test('parsePatchOps strips markdown fences and thinking blocks and rejects wrong
   assert.equal(parsed.ops[0].op, 'delete');
 
   assert.equal(parsePatchOps('not json at all').ops, null);
+  assert.equal(parsePatchOps('Here is the patch: [{"op":"delete","id":"object_sofa"}]').ops, null);
   assert.equal(parsePatchOps('[{"op":"exec","id":"x"}]').ops, null);
+  assert.equal(parsePatchOps('[{"op":"update","id":"room_living","set":{}}]').ops, null);
+  assert.equal(parsePatchOps('[{"op":"add","item":{}}]').ops, null);
   assert.equal(parsePatchOps('[]').ops, null);
   assert.equal(parsePatchOps('{"op":"delete","id":"object_sofa"}').ops, null);
 
@@ -119,4 +122,27 @@ test('parsePatchOps strips markdown fences and thinking blocks and rejects wrong
   ]);
   assert.equal(labels[0], 'Resize Living and dining to 4.2m wide');
   assert.match(labels[1], /^Add window to /);
+});
+
+test('applyPatch rejects immutable id updates, unknown update fields, and invalid move payloads atomically', () => {
+  const original = fixture();
+  const snapshot = JSON.stringify(original);
+
+  const changeId = applyPatch(original, [{ op: 'update', id: 'room_living', set: { id: 'room_new' } }]);
+  assert.equal(changeId.scene, original);
+  assert.ok(changeId.errors.some(e => /immutable id/i.test(e)));
+
+  const badKey = applyPatch(original, [{ op: 'update', id: 'room_living', set: { bogus: 123 } }]);
+  assert.equal(badKey.scene, original);
+  assert.ok(badKey.errors.some(e => /unknown or disallowed/i.test(e)));
+
+  const badMove = applyPatch(original, [{ op: 'move', id: 'room_living', to: { x: 1, z: 2 } }]);
+  assert.equal(badMove.scene, original);
+  assert.ok(badMove.errors.some(e => /Cannot move room/i.test(e)));
+
+  const coordLimit = fixture();
+  coordLimit.interior.objects[0].position.x = 5000;
+  assert.equal(validateScene(coordLimit).valid, false);
+
+  assert.equal(JSON.stringify(original), snapshot);
 });

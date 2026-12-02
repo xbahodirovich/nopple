@@ -159,3 +159,32 @@ test('AI_PATCH_MODE slices large scenes, uses index selection when unselected, a
     if (savedFlag === undefined) delete process.env.AI_PATCH_MODE; else process.env.AI_PATCH_MODE = savedFlag;
   }
 });
+
+test('with AI_PATCH_MODE off, previewEditWithAi preserves exact legacy behavior', async () => {
+  const { aiPatchModeClientEnabled } = await import('../editor/ai.ts');
+  const savedFlag = process.env.AI_PATCH_MODE;
+  delete process.env.AI_PATCH_MODE;
+  const original = globalThis.fetch;
+  try {
+    assert.equal(aiPatchModeClientEnabled(), false);
+    const eng = engine();
+    const sofa = eng.getSnapshot().interior.objects.find(o => o.id === 'object_sofa')!;
+    let capturedBody: Record<string, unknown> | undefined;
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({
+        operations: [{ type: 'move_object', targetId: sofa.id, position: { ...sofa.position, x: sofa.position.x - 0.25 } }],
+      }));
+    }) as typeof fetch;
+
+    const preview = await previewEditWithAi(eng, 'nudge this item left', { type: 'object', id: sofa.id });
+    assert.equal(capturedBody?.patchMode, undefined);
+    assert.equal(capturedBody?.mode, 'EDIT');
+    assert.equal(capturedBody?.selectedId, sofa.id);
+    assert.equal(preview.patchOps, undefined);
+    assert.equal(preview.changeDescriptions, undefined);
+  } finally {
+    globalThis.fetch = original;
+    if (savedFlag === undefined) delete process.env.AI_PATCH_MODE; else process.env.AI_PATCH_MODE = savedFlag;
+  }
+});
