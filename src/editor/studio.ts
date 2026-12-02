@@ -4,7 +4,7 @@ import { finishOptions, finishVariant, type FinishOptionId } from '../project/fi
 import { applyDesignPreview, type DesignPreview } from '../project/preview.ts';
 import { recordAiPatchDecision, trackUserEditsAfterAiPatch } from '../project/ai-patch-log.ts';
 import { localHomes, saveHome, shareHome } from '../alpha/projects.ts';
-import { planCanvas, planPdf, download } from '../alpha/exporters.ts';
+import { planCanvas, planPdf, planDxf, download } from '../alpha/exporters.ts';
 import { archiveFiles } from '../alpha/archive.ts';
 import { architectureMeasurements } from '../project/measurements.ts';
 import { createGenerationPlan } from '../project/generation.ts';
@@ -133,6 +133,7 @@ export function createStudio(engine: MoppleProjectEngine, getCanvas: () => Canva
       for (const floor of project.building.floors) {
         const blob = await new Promise<Blob>((resolve, reject) => planCanvas(project, floor.id).toBlob(value => value ? resolve(value) : reject(new Error('Plan export failed.'))));
         files.push({ name: `plans/${floor.id}.png`, data: blob });
+        files.push({ name: `plans/${floor.id}.dxf`, data: planDxf(project, floor.id) });
       }
       const quote = (value: string) => `"${(/^[\s]*[=+@-]/.test(value) ? "'" + value : value).replaceAll('"', '""')}"`;
       files.push({ name: 'measurements.csv', data: ['Element,Value,Unit', ...architectureMeasurements(project).map(row => `${quote(row.name)},${row.value},${row.unit}`)].join('\r\n') });

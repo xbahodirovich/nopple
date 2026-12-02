@@ -1,0 +1,175 @@
+/* design-visual.md — "Visual: Warm editorial zine. Cream paper, serif posters, mono marginalia, a single yellow highlighter mark." */
+@import '@fontsource-variable/fraunces/wght.css';
+@import '@fontsource-variable/source-serif-4/wght.css';
+@import '@fontsource/ibm-plex-mono/300.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+:root {
+  color-scheme: light;
+
+  /* Exact design-visual.md palette */
+  --color-vellum: #f6f6f4;
+  --color-paper: #ffffff;
+  --color-ink: #000000;
+  --color-carbon: #2c2c26;
+  --color-ash-line: #d0d0c8;
+  --color-olive-char: #57584b;
+  --color-lichen: #6d6e5e;
+  --color-sage: #979886;
+  --color-moss: #aaab9c;
+  --color-bone: #e8e7d9;
+  --color-highlighter-yellow: #fff347;
+  --color-khaki-olive: #aaa674;
+
+  /* Compatibility & semantic aliases across pages/editors */
+  --color-parchment: var(--color-vellum);
+  --color-linen: var(--color-bone);
+  --color-ink-black: var(--color-carbon);
+  --color-graphite: var(--color-ink);
+  --color-charcoal: var(--color-olive-char);
+  --color-ash: var(--color-lichen);
+  --color-fog: var(--color-moss);
+  --color-mist: var(--color-ash-line);
+  --color-twilight: var(--color-carbon);
+  --color-dusk: var(--color-carbon);
+  --color-signal-blue: var(--color-carbon);
+  --color-signal-blue-text: var(--color-carbon);
+  --color-signal-blue-tint: var(--color-bone);
+  --color-cerulean: var(--color-carbon);
+  --color-danger: #9e2a20;
+  --color-danger-bg: #f8ecea;
+  --color-success: #3e4d34;
+  --color-success-bg: #eceee6;
+  --color-warning: #7a6814;
+  --color-warning-bg: #f5f2dc;
+
+  /* Surface tokens */
+  --surface-vellum: var(--color-vellum);
+  --surface-parchment-canvas: var(--color-vellum);
+  --surface-paper: var(--color-paper);
+  --surface-paper-card: var(--color-paper);
+  --surface-linen-wash: var(--color-bone);
+  --surface-carbon: var(--color-carbon);
+  --surface-highlighter: var(--color-highlighter-yellow);
+  --surface-bone: var(--color-bone);
+
+  /* Typography — Fraunces weight 300/400 serif + IBM Plex Mono UI & body */
+  --font-display: 'Fraunces Variable', 'Fraunces', 'Source Serif 4 Variable', ui-serif, Georgia, serif;
+  --font-ppmondwest: var(--font-display);
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: var(--font-mono);
+  --font-af: var(--font-mono);
+
+  /* Type scale */
+  --text-caption: 12px;
+  --leading-caption: 1.4;
+  --tracking-caption: -0.04em;
+  --text-body-sm: 14px;
+  --leading-body-sm: 1.4;
+  --tracking-body-sm: -0.03em;
+  --text-body: 16px;
+  --leading-body: 1.5;
+  --tracking-body: -0.035em;
+  --text-subheading: 20px;
+  --leading-subheading: 1.5;
+  --tracking-subheading: -0.025em;
+  --text-heading-sm: 24px;
+  --leading-heading-sm: 1.05;
+  --tracking-heading-sm: -0.04em;
+  --text-heading: 32px;
+  --leading-heading: 1.04;
+  --tracking-heading: -0.05em;
+  --text-heading-lg: 48px;
+  --leading-heading-lg: 1.1;
+  --tracking-heading-lg: -0.05em;
+  --text-display-sm: 64px;
+  --leading-display-sm: 1.0;
+  --tracking-display-sm: -0.05em;
+  --text-display: 96px;
+  --leading-display: 0.94;
+  --tracking-display: -0.05em;
+
+  /* Weights */
+  --font-weight-light: 300;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 500;
+
+  /* Spacing */
+  --spacing-unit: 4px;
+  --spacing-4: 4px;
+  --spacing-8: 8px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --spacing-64: 64px;
+  --spacing-80: 80px;
+  --spacing-128: 128px;
+  --page-max-width: 1200px;
+
+  /* Border Radius — geometric 3px buttons/nav/tags & 8px cards */
+  --radius-sm: 3px;
+  --radius-md: 3px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --radius-3xl: 8px;
+  --radius-nav: 3px;
+  --radius-tags: 3px;
+  --radius-buttons: 3px;
+  --radius-cards: 8px;
+  --radius-large-surfaces: 8px;
+
+  /* Flat elevation — design-visual uses 1px hairlines & contrast, zero shadows */
+  --shadow-sm: none;
+  --shadow-subtle: none;
+  --shadow-subtle-2: none;
+  --shadow-subtle-3: none;
+  --shadow-sm-2: none;
+
+  /* Motion (Emil Kowalski easing) */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-move: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-press: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+
+  /* Focus ring */
+  --v2-focus-ring: 0 0 0 2px #f6f6f4, 0 0 0 4px #2c2c26;
+
+  /* App Editor Semantic Mapping */
+  --bg-void: var(--color-vellum);
+  --bg-surface: var(--color-paper);
+  --bg-surface-elevated: #efefe9;
+  --bg-hover: var(--color-bone);
+  --bg-input: #f9f9f6;
+  --border-subtle: var(--color-ash-line);
+  --border-focus: var(--color-carbon);
+  --mint: var(--color-carbon);
+  --mint-dim: var(--color-bone);
+  --text-primary: var(--color-ink);
+  --text-secondary: var(--color-olive-char);
+  --text-muted: var(--color-lichen);
+  --danger: var(--color-danger);
+  --font: var(--font-mono);
+
+  /* Surfaces aliases */
+  --v2-parchment: var(--color-vellum);
+  --v2-paper: var(--color-paper);
+  --v2-linen: var(--color-bone);
+  --v2-ink: var(--color-ink);
+  --v2-graphite: var(--color-carbon);
+  --v2-charcoal: var(--color-olive-char);
+  --v2-ash: var(--color-lichen);
+  --v2-mist: var(--color-ash-line);
+  --v2-twilight: var(--color-carbon);
+  --v2-dusk: var(--color-carbon);
+  --v2-signal: var(--color-carbon);
+  --v2-signal-text: var(--color-carbon);
+  --v2-signal-tint: var(--color-bone);
+  --v2-shadow-sm: none;
+  --v2-shadow-md: none;
+  --v2-radius-sm: 3px;
+  --v2-radius-md: 8px;
+}

@@ -309,10 +309,19 @@ export function createFurnitureMesh(
   }
 
   // Apply object transform
-  if (obj.size) {
-    const bounds=new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3());
-    group.scale.set(obj.size.x/Math.max(bounds.x,.001)*obj.scale.x,obj.size.y/Math.max(bounds.y,.001)*obj.scale.y,obj.size.z/Math.max(bounds.z,.001)*obj.scale.z);
-  } else group.scale.set(obj.scale.x, obj.scale.y, obj.scale.z);
+  const baseScale = obj.size
+    ? (() => {
+        const bounds = new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3());
+        return {
+          x: obj.size.x / Math.max(bounds.x, .001),
+          y: obj.size.y / Math.max(bounds.y, .001),
+          z: obj.size.z / Math.max(bounds.z, .001),
+        };
+      })()
+    : { x: 1, y: 1, z: 1 };
+  group.userData.baseScale = baseScale;
+  group.userData.sizeKey = obj.size ? `${obj.size.x},${obj.size.y},${obj.size.z}` : '';
+  group.scale.set(baseScale.x * obj.scale.x, baseScale.y * obj.scale.y, baseScale.z * obj.scale.z);
   group.position.set(obj.position.x, obj.position.y, obj.position.z);
   group.rotation.set(obj.rotation.x, obj.rotation.y, obj.rotation.z);
 
@@ -336,9 +345,9 @@ export function drawFurniture2D(
   ctx.rotate(-obj.rotation.y); // Canvas rotation
 
   // Object boundary fill
-  ctx.fillStyle = isSelected ? 'rgba(168, 232, 210, 0.35)' : 'rgba(255, 255, 255, 0.08)';
-  ctx.strokeStyle = isSelected ? '#a8e8d2' : '#627a72';
-  ctx.lineWidth = isSelected ? 0.04 : 0.02;
+  ctx.fillStyle = isSelected ? 'rgba(232, 231, 217, 0.96)' : 'rgba(255, 255, 255, 0.92)';
+  ctx.strokeStyle = isSelected ? '#000000' : '#57584b';
+  ctx.lineWidth = isSelected ? 0.045 : 0.022;
 
   // Rounded rectangle
   const r = Math.min(0.1, hw, hd);
@@ -357,7 +366,7 @@ export function drawFurniture2D(
   ctx.stroke();
 
   // Internal architectural symbols depending on kind
-  ctx.strokeStyle = isSelected ? '#a8e8d2' : '#8aa39b';
+  ctx.strokeStyle = isSelected ? '#0081c0' : '#646464';
   ctx.lineWidth = 0.015;
 
   if (obj.kind === 'sofa') {
@@ -410,7 +419,7 @@ export function drawFurniture2D(
   }
 
   // Forward direction indicator (arrow on front edge)
-  ctx.fillStyle = isSelected ? '#a8e8d2' : '#5b756b';
+  ctx.fillStyle = isSelected ? '#0081c0' : '#646464';
   ctx.beginPath();
   ctx.moveTo(0, hd);
   ctx.lineTo(-0.08, hd - 0.12);

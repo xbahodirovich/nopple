@@ -3,28 +3,68 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Nopple Studio — Design your home</title>
+  <meta name="theme-color" content="#fefffc" />
+  <title>Nopple Pro CAD — Design your home</title>
   <link rel="icon" type="image/png" href="/nopple-icon.png" />
 </head>
 <body>
   <div id="editor-app">
-    <!-- Top Navigation Bar -->
+    <!-- Top Pro CAD Menu Bar -->
     <header class="top-bar">
       <div class="brand-section">
         <a href="/" class="brand-link" title="Back to Nopple Home">
           <span>Nopple</span>
         </a>
-        <span class="brand-badge">STUDIO</span>
-        <input aria-label="Project name" maxlength="200" type="text" id="project-title" class="project-title-input" value="Modern House" title="Click to rename project" />
+        <span class="brand-badge">PRO CAD</span>
+        <input aria-label="Project name" maxlength="200" type="text" id="project-title" class="project-title-input" value="Your home" title="Click to rename project" />
+
+        <div class="cad-menu-group">
+          <div class="cad-dropdown">
+            <button type="button" class="btn btn-secondary btn-sm" id="cad-file-toggle" aria-expanded="false" aria-controls="cad-file-menu">File ▾</button>
+            <div class="cad-popover" id="cad-file-menu" hidden>
+              <button type="button" id="btn-new-home" class="cad-popover-item">New home / Brief</button>
+              <a href="/homes" class="cad-popover-item">My homes</a>
+              <div class="cad-popover-sep"></div>
+              <button type="button" id="btn-import" class="cad-popover-item">Import .mopple</button>
+              <button type="button" id="btn-export" class="cad-popover-item">Export .mopple</button>
+              <button type="button" id="btn-history" class="cad-popover-item">Versions</button>
+              <div class="cad-popover-sep"></div>
+              <button type="button" id="cad-branding-toggle" class="cad-popover-item">Studio branding</button>
+            </div>
+          </div>
+
+          <div class="cad-dropdown">
+            <button type="button" class="btn btn-secondary btn-sm" id="cad-export-toggle" aria-expanded="false" aria-controls="cad-export-menu">Export ▾</button>
+            <div class="cad-popover" id="cad-export-menu" hidden>
+              <button type="button" id="export-dxf" class="cad-popover-item cad-popover-accent">CAD Floor Plan (.dxf)</button>
+              <button type="button" data-cad-export="png" class="cad-popover-item">Plan PNG</button>
+              <button type="button" data-cad-export="pdf" class="cad-popover-item">Plan PDF</button>
+              <button type="button" data-cad-export="3d" class="cad-popover-item">3D image</button>
+              <button type="button" id="export-glb" class="cad-popover-item">Export GLB</button>
+              <div class="cad-popover-sep"></div>
+              <button type="button" id="export-materials-csv" class="cad-popover-item">Materials CSV</button>
+              <button type="button" id="export-materials-pdf" class="cad-popover-item">Materials PDF</button>
+              <div class="cad-popover-sep"></div>
+              <button type="button" data-cad-export="delivery" class="cad-popover-item">ZIP Home Package…</button>
+              <button type="button" id="share-home" class="cad-popover-item">Share</button>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div class="view-switcher" role="tablist" aria-label="Design view">
-        <button class="view-tab" id="tab-2d" data-view="2d" role="tab" aria-controls="pane-2d" title="Architecture Plan (Shortcut: 1)">2D Plan</button>
-        <button class="view-tab active" id="tab-split" data-view="split" role="tab" aria-controls="pane-2d pane-3d" title="Dual Synchronized View (Shortcut: 2)">Split View</button>
-        <button class="view-tab" id="tab-3d" data-view="3d" role="tab" aria-controls="pane-3d" title="3D Scene View (Shortcut: 3)">3D Scene</button>
+      <div class="cad-center-controls">
+        <div class="view-switcher" role="tablist" aria-label="Design view">
+          <button class="view-tab" id="tab-2d" data-view="2d" role="tab" aria-controls="pane-2d" title="Architecture Plan (Shortcut: 1)">2D Plan</button>
+          <button class="view-tab active" id="tab-split" data-view="split" role="tab" aria-controls="pane-2d pane-3d" title="Dual Synchronized View (Shortcut: 2)">Split View</button>
+          <button class="view-tab" id="tab-3d" data-view="3d" role="tab" aria-controls="pane-3d" title="3D Scene View (Shortcut: 3)">3D Scene</button>
+        </div>
+        <div class="cad-floor-wrap">
+          <label for="floor-picker">Plan floor</label>
+          <select id="floor-picker" class="input-select"></select>
+        </div>
       </div>
 
-      <div class="nav-actions"><a href="/homes" class="btn btn-secondary">My homes</a>
+      <div class="nav-actions">
         <div class="save-indicator">
           <span class="save-dot"></span>
           <span id="save-text">Saved</span>
@@ -39,15 +79,19 @@
           </button>
         </div>
 
-        <button class="icon-button" id="btn-solar" title="Sun & shadows & Sun Path (Shortcut: S)">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-        </button>
-        <button class="icon-button" id="btn-import" title="Import .mopple project">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        </button>
-        <button class="icon-button" id="btn-export" title="Export .mopple project">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        </button>
+        <button id="btn-compare" class="btn btn-secondary btn-sm">Compare finishes</button>
+        <button id="btn-delivery" class="btn btn-primary btn-sm">Export home</button>
+
+        <div class="cad-quality-wrap">
+          <label for="quality-mode">Quality</label>
+          <select id="quality-mode" class="input-select" aria-label="3D quality">
+            <option value="auto">Auto</option>
+            <option value="high">High</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+
+        <a href="/editor" class="btn btn-secondary btn-sm simple-switch-link" title="Switch to Planner 5D-style Simple Editor">Editor</a>
         <button class="icon-button" id="btn-ai-settings" hidden title="AI settings">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
         </button>
@@ -55,25 +99,90 @@
     </header>
 
     <div class="mobile-studio-notice" role="note">
-      <span>The advanced editor works best on a larger screen.</span>
-      <a href="/editor" class="btn btn-primary">Open Editor</a>
+      <span>The CAD workstation works best on a larger screen.</span>
+      <div class="mobile-panel-bar">
+        <button type="button" class="btn btn-secondary btn-sm panel-toggle" data-panel="layers-container" aria-controls="layers-container" aria-expanded="false">Layers</button>
+        <button type="button" class="btn btn-secondary btn-sm panel-toggle" data-panel="properties-container" aria-controls="properties-container" aria-expanded="false">Properties</button>
+        <a href="/editor" class="btn btn-primary btn-sm">Simple Editor</a>
+      </div>
     </div>
 
-    <div class="workspace-tools"><a href="/editor" class="btn btn-primary">Editor</a><button id="btn-new-home" class="btn btn-secondary">New home</button><button id="btn-compare" class="btn btn-secondary">Compare finishes</button><button id="btn-delivery" class="btn btn-primary">Export home</button><button id="btn-history" class="btn btn-secondary">Versions</button><button id="share-home" class="btn btn-secondary">Share</button><button id="export-png" class="btn btn-secondary">Plan PNG</button><button id="export-pdf" class="btn btn-secondary">Plan PDF</button><button id="export-3d" class="btn btn-secondary">3D image</button><button id="export-glb" class="btn btn-secondary">Export GLB</button><button id="export-materials-csv" class="btn btn-secondary">Materials CSV</button><button id="export-materials-pdf" class="btn btn-secondary">Materials PDF</button>
-      <button type="button" class="btn btn-secondary panel-toggle" data-panel="layers-container" aria-controls="layers-container" aria-expanded="false">Layers</button>
-      <label for="floor-picker">Plan floor</label><select id="floor-picker" class="input-select"></select>
-      <button type="button" class="btn btn-secondary panel-toggle" data-panel="properties-container" aria-controls="properties-container" aria-expanded="false">Properties</button>
+    <!-- Studio Branding Popover/Drawer (toggled via File -> Studio branding) -->
+    <details id="studio-branding" class="studio-branding" hidden>
+      <summary>Studio branding</summary>
+      <div class="studio-fields">
+        <label for="studio-name">Studio name</label>
+        <input id="studio-name" maxlength="60" autocomplete="organization" placeholder="Studio name">
+        <label for="studio-logo">Logo (PNG, JPEG or WebP, up to 20 KB)</label>
+        <input id="studio-logo" type="file" accept="image/png,image/jpeg,image/webp">
+        <img id="studio-logo-preview" alt="" hidden>
+        <p id="studio-logo-hint" class="studio-hint" hidden>The logo will not appear in offline share links.</p>
+        <button id="studio-save" class="btn btn-secondary">Save studio profile</button>
+        <p id="studio-status" role="status"></p>
+      </div>
+    </details>
+
+    <!-- Hidden staging slot for delivery dialog format buttons moved by studio.ts -->
+    <div id="delivery-source-buttons" hidden>
+      <button id="export-png" class="btn btn-secondary">Plan PNG</button>
+      <button id="export-pdf" class="btn btn-secondary">Plan PDF</button>
+      <button id="export-3d" class="btn btn-secondary">3D image</button>
     </div>
-    <details id="studio-branding" class="studio-branding"><summary>Studio branding</summary><div class="studio-fields"><label for="studio-name">Studio name</label><input id="studio-name" maxlength="60" autocomplete="organization" placeholder="Studio name"><label for="studio-logo">Logo (PNG, JPEG or WebP, up to 20 KB)</label><input id="studio-logo" type="file" accept="image/png,image/jpeg,image/webp"><img id="studio-logo-preview" alt="" hidden><p id="studio-logo-hint" class="studio-hint" hidden>The logo will not appear in offline share links.</p><button id="studio-save" class="btn btn-secondary">Save studio profile</button><p id="studio-status" role="status"></p></div></details>
-    <!-- Main Workspace -->
+
+    <!-- Main CAD Workspace -->
     <main class="editor-workspace">
-      <!-- Left Sidebar: Layers & Hierarchy -->
-      <aside class="studio-sidebar" aria-label="Design tools"><section class="studio-brief"><h1>Design your home</h1><div class="studio-brief-heading"><h2>Your brief</h2><button class="btn btn-secondary" id="studio-edit-brief">Review</button></div><div id="studio-brief-summary"></div></section><div class="panel-sidebar" id="layers-container" aria-label="Layers"></div><div id="studio-composer"></div></aside>
+      <!-- Left CAD Drafting Tool Rail -->
+      <nav class="cad-tool-rail" aria-label="CAD drafting tools">
+        <button type="button" class="cad-rail-btn" id="cad-tool-select" data-cad-tool="select" aria-pressed="true" title="Select & Move (V)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 4 7 16 2.5-6.5L20 11 4 4Z"/></svg>
+          <span>Select</span>
+        </button>
+        <button type="button" class="cad-rail-btn" id="cad-tool-measure" data-cad-tool="measure" aria-pressed="false" title="Tape Measure Ruler in 2D (M)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h18v10H3Z M7 7v4 M11 7v3 M15 7v4 M19 7v3"/></svg>
+          <span>Ruler</span>
+        </button>
+        <button type="button" class="cad-rail-btn" id="cad-snap-toggle" aria-pressed="true" title="Toggle 0.1m Grid Snap (G)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 14v3a5 5 0 0 0 10 0v-3M7 4v4M11 4v4M4 8h10"/><circle cx="18" cy="6" r="2"/></svg>
+          <span>Snap</span>
+        </button>
+        <button type="button" class="cad-rail-btn" id="cad-grid-toggle" aria-pressed="true" title="Toggle 2D Drafting Grid">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+          <span>Grid</span>
+        </button>
+        <div class="cad-rail-sep" aria-hidden="true"></div>
+        <button type="button" class="cad-rail-btn" id="btn-solar" title="Sun & Shadows Study (S)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+          <span>Solar</span>
+        </button>
+        <button type="button" class="cad-rail-btn" id="btn-open-gallery" title="Render Gallery">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          <span>Gallery</span>
+        </button>
+        <button type="button" class="cad-rail-btn" id="btn-house-brief" title="House Brief & Requirements">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10l4 4v14H7Z"/><path d="M17 3v4h4M10 12h8M10 16h5"/></svg>
+          <span>Brief</span>
+        </button>
+      </nav>
 
-      <!-- Center Viewport Area -->
+      <!-- Left Sidebar: Brief + Layers Outliner + Parametric Command -->
+      <aside class="studio-sidebar" aria-label="Design tools">
+        <section class="studio-brief">
+          <div class="studio-brief-heading">
+            <h1>Design your home</h1>
+            <button class="btn btn-secondary btn-sm" id="studio-edit-brief">Review</button>
+          </div>
+          <div id="studio-brief-summary"></div>
+        </section>
+        <div class="panel-sidebar" id="layers-container" aria-label="Layers"></div>
+        <div id="studio-composer"></div>
+      </aside>
+
+      <!-- Center Synchronized CAD Viewport -->
       <div class="viewport-container">
-        <div class="canvas-pane split-left" id="pane-2d" role="tabpanel" aria-label="2D floor plan"></div>
-        <div class="canvas-pane" id="pane-3d" role="tabpanel" aria-label="3D scene"></div>
+        <div class="cad-panes">
+          <div class="canvas-pane split-left" id="pane-2d" role="tabpanel" aria-label="2D floor plan"></div>
+          <div class="canvas-pane" id="pane-3d" role="tabpanel" aria-label="3D scene"></div>
+        </div>
 
         <!-- Viewport HUD Overlay Controls -->
         <div class="viewport-hud">
@@ -103,16 +212,12 @@
         <!-- Floating Solar Study HUD Panel -->
         <div class="solar-floating-hud" id="solar-study-panel" style="display: none;" role="region" aria-label="Solar Study">
           <div class="solar-hud-header">
-            <div class="solar-hud-title">
-
-              <span>Sun & shadows</span>
-            </div>
+            <div class="solar-hud-title"><span>Sun & shadows</span></div>
             <div class="solar-hud-actions">
               <button class="solar-btn-icon" id="solar-timelapse-btn" title="Toggle 24-Hour Solar Timelapse Animation">Play</button>
               <button class="solar-btn-icon" id="solar-close-btn" title="Close Solar Panel">Close</button>
             </div>
           </div>
-
           <div class="solar-hud-body">
             <div class="solar-control-row">
               <label for="sun-mode">Sun control</label>
@@ -134,7 +239,6 @@
               <div class="solar-slider-label"><label for="sun-intensity">Sun intensity</label><output id="sun-intensity-value" for="sun-intensity">2.8</output></div>
               <input id="sun-intensity" class="solar-range" type="range" min="0.5" max="5.0" step="0.1" value="2.8">
             </div>
-            <!-- Digital Time & Sun Altitude Status -->
             <div class="solar-readout-row">
               <div class="solar-digital-clock">
                 <span class="clock-time" id="solar-clock-display">14:00</span>
@@ -147,67 +251,31 @@
                 <button class="solar-pill-btn" data-time="22.0">Night</button>
               </div>
             </div>
-
-            <!-- Time Slider -->
             <div class="solar-control-row" data-solar-auto>
-              <div class="solar-slider-label">
-                <span>Time of Day</span>
-                <span id="solar-time-label" class="solar-val-text">14:00</span>
-              </div>
+              <div class="solar-slider-label"><span>Time of Day</span><span id="solar-time-label" class="solar-val-text">14:00</span></div>
               <input type="range" id="solar-time-slider" min="0" max="24" step="0.1" value="14" class="solar-range" />
             </div>
-
-            <!-- Day of Year / Season Slider -->
             <div class="solar-control-row" data-solar-auto>
-              <div class="solar-slider-label">
-                <span>Season / Solstice</span>
-                <span id="solar-date-label" class="solar-val-text">Jun 21 (Summer)</span>
-              </div>
+              <div class="solar-slider-label"><span>Season / Solstice</span><span id="solar-date-label" class="solar-val-text">Jun 21 (Summer)</span></div>
               <input type="range" id="solar-date-slider" min="1" max="365" step="1" value="172" class="solar-range" />
             </div>
-
-            <!-- Solar Arc & Options -->
             <div class="solar-options-row" data-solar-auto>
-              <label class="solar-checkbox-label">
-                <input type="checkbox" id="solar-heliodon-check" />
-                <span>Show 3D Sun Path Arcs</span>
-              </label>
+              <label class="solar-checkbox-label"><input type="checkbox" id="solar-heliodon-check" /><span>Show 3D Sun Path Arcs</span></label>
             </div>
-
-            <!-- Solar Metrics Grid -->
             <div class="solar-metrics-grid">
-              <div class="solar-metric-card">
-                <span class="metric-label">Elevation</span>
-                <span class="metric-value" id="solar-elevation-val">58.4°</span>
-              </div>
-              <div class="solar-metric-card">
-                <span class="metric-label">Azimuth</span>
-                <span class="metric-value" id="solar-azimuth-val">198.2°</span>
-              </div>
-              <div class="solar-metric-card">
-                <span class="metric-label">Sunrise / Sunset</span>
-                <span class="metric-value" id="solar-daylight-val">04:45 — 21:18</span>
-              </div>
-              <div class="solar-metric-card">
-                <span class="metric-label">Location / True N</span>
-                <span class="metric-value" id="solar-loc-val">London (0°)</span>
-              </div>
+              <div class="solar-metric-card"><span class="metric-label">Elevation</span><span class="metric-value" id="solar-elevation-val">58.4°</span></div>
+              <div class="solar-metric-card"><span class="metric-label">Azimuth</span><span class="metric-value" id="solar-azimuth-val">198.2°</span></div>
+              <div class="solar-metric-card"><span class="metric-label">Sunrise / Sunset</span><span class="metric-value" id="solar-daylight-val">04:45 — 21:18</span></div>
+              <div class="solar-metric-card"><span class="metric-label">Location / True N</span><span class="metric-value" id="solar-loc-val">London (0°)</span></div>
             </div>
           </div>
         </div>
 
-        <!-- Floating AI Prompt Bar -->
+        <!-- Bottom Command Bar (re-parented cleanly into #studio-composer on desktop) -->
         <div class="ai-floating-bar">
           <div class="ai-bar-header">
             <div class="ai-chips-row">
-              <button class="ai-chip" id="btn-house-brief" type="button">House brief</button>
               <button class="ai-chip" id="btn-render-plan" type="button" disabled title="Export saved requirements and interior and exterior render jobs">Render plan</button>
-              <button class="ai-chip" id="btn-open-gallery" type="button" title="View Studio Render Gallery with geometry-grounded interior, exterior and street views">Render gallery</button>
-              <button class="ai-chip" data-prompt="make the bedroom larger by 1m">Make bedroom larger</button>
-              <button class="ai-chip" data-prompt="replace the sofa with a dining table">Replace sofa with table</button>
-              <button class="ai-chip" data-prompt="change living room floor to dark oak">Floor to dark oak</button>
-              <button class="ai-chip" data-prompt="set warm evening lighting mood">Evening lighting</button>
-              <button class="ai-chip" data-prompt="add an indoor plant">Add plant</button>
             </div>
             <button class="ai-engine-badge" id="ai-engine-badge" type="button" title="Design commands run locally. AI is not connected.">
               <span class="engine-badge-dot"></span>
@@ -216,21 +284,30 @@
           </div>
           <div class="ai-input-row">
             <div class="ai-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
             </div>
             <input type="text" aria-label="Describe a house or a design change" id="ai-prompt-input" class="ai-prompt-input" placeholder="Try: change living room floor to oak" />
             <button class="btn btn-primary" id="btn-ai-submit">Preview</button>
           </div>
           <div class="ai-status" id="ai-status" role="alert" aria-live="polite"></div>
         </div>
+
+        <!-- CAD Telemetry Status Strip -->
+        <div class="cad-statusbar" aria-label="CAD drafting status">
+          <span id="cad-coords">X: 0.00 m · Z: 0.00 m</span>
+          <span id="cad-measure-readout">Tool: Select</span>
+          <span id="cad-snap-readout">Snap: 0.10 m</span>
+          <span id="cad-zoom-readout">100%</span>
+          <span>METERS</span>
+        </div>
       </div>
 
-      <!-- Right Sidebar: Properties Inspector -->
+      <!-- Right Sidebar: Parametric CAD Inspector -->
       <aside class="panel-properties" id="properties-container" aria-label="Properties"></aside>
     </main>
   </div>
 
-  <!-- AI Settings Modal (no keys: hosted AI is configured on the server) -->
+  <!-- AI Settings Modal -->
   <div class="modal-backdrop" id="modal-ai-settings">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="ai-settings-title">
       <div class="modal-title" id="ai-settings-title">AI settings</div>
