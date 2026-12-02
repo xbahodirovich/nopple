@@ -2,6 +2,7 @@ import { MoppleProjectEngine } from './engine.ts';
 import type { MoppleProject } from './schema.ts';
 import type { MoppleOperations } from './operations.ts';
 import type { PatchOp } from './patch.ts';
+import { recordAiPatchProposal } from './ai-patch-log.ts';
 import {
   aiPatchModeClientEnabled,
   AiPatchValidationError,
@@ -78,6 +79,12 @@ export async function previewEditWithAi(
     if (aiPatchModeClientEnabled()) {
       try {
         const patchResult = await requestAiPatch(prompt, project, selection, options);
+        const patchLogId = recordAiPatchProposal({
+          request: prompt,
+          contextSizeBytes: patchResult.contextSizeBytes,
+          contextMode: patchResult.context.mode,
+          patch: patchResult.ops,
+        }) ?? undefined;
         return {
           project: patchResult.nextScene,
           revision,
@@ -89,6 +96,7 @@ export async function previewEditWithAi(
           patchOps: patchResult.ops,
           contextSizeBytes: patchResult.contextSizeBytes,
           contextMode: patchResult.context.mode,
+          ...(patchLogId ? { patchLogId } : {}),
           previousProject: project,
         };
       } catch (patchError) {

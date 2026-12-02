@@ -2,6 +2,7 @@ import type { MoppleProjectEngine } from '../project/engine.ts';
 import type { Canvas3D } from './canvas3d.ts';
 import { finishOptions, finishVariant, type FinishOptionId } from '../project/finishes.ts';
 import { applyDesignPreview, type DesignPreview } from '../project/preview.ts';
+import { recordAiPatchDecision, trackUserEditsAfterAiPatch } from '../project/ai-patch-log.ts';
 import { localHomes, saveHome, shareHome } from '../alpha/projects.ts';
 import { planCanvas, planPdf, download } from '../alpha/exporters.ts';
 import { archiveFiles } from '../alpha/archive.ts';
@@ -84,11 +85,16 @@ export function createStudio(engine: MoppleProjectEngine, getCanvas: () => Canva
     roomSelect.value = rooms.find(room => room.type === 'living_room')?.id ?? '';
     scope.value = 'home'; paintOptions(); open(compare); void captureOptions();
   });
+  let appliedFromReview = false;
   review.querySelector('#change-discard')!.addEventListener('click', () => review.close());
   review.querySelector('#change-apply')!.addEventListener('click', () => {
     if (!pending) return;
     try {
+      const logId = pending.patchLogId;
       applyDesignPreview(engine, pending);
+      appliedFromReview = true;
+      recordAiPatchDecision(logId, 'accepted');
+      trackUserEditsAfterAiPatch(engine, logId);
       review.close();
       report('Change applied. Undo is available.', 'success');
     } catch (error) {
@@ -96,6 +102,10 @@ export function createStudio(engine: MoppleProjectEngine, getCanvas: () => Canva
     }
   });
   review.addEventListener('close', () => {
+    if (!appliedFromReview && pending?.patchLogId) {
+      recordAiPatchDecision(pending.patchLogId, 'rejected');
+    }
+    appliedFromReview = false;
     pending = undefined;
     getCanvas()?.setHighlightedIds([]);
   });

@@ -13,6 +13,7 @@ import type {SelectedEntity} from './canvas2d.ts';
 import {finishOptions,finishVariant} from '../project/finishes.ts';
 import {previewSelectionEdit} from '../project/selection-preview.ts';
 import {applyDesignPreview,previewEditWithAi,type DesignPreview} from '../project/preview.ts';
+import {aiPatchLoggingFlagEnabled,hasAiLoggingConsent,recordAiPatchDecision,setAiLoggingConsent,trackUserEditsAfterAiPatch} from '../project/ai-patch-log.ts';
 import {aiFallbackClientEnabled} from './ai.ts';
 import {aiStateMessage,aiThinkingLabel,aiCancelLabel} from './ai-status.ts';
 import {polygonArea,roomPolygon} from '../project/geometry.ts';
@@ -135,9 +136,9 @@ $('#edit-form').onsubmit=event=>{
  })();
 };
 if(aiFallbackClientEnabled())$('.local-note').textContent='Local edits · AI fallback available';
-for(const id of ['close-review','discard'])$(`#${id}`).onclick=()=>{pending=undefined;model.setHighlightedIds([]);$<HTMLDialogElement>('#review').close();};
-$('#review').addEventListener('close',()=>{model.setHighlightedIds([]);});
-$('#apply').onclick=()=>{try{if(pending)applyDesignPreview(engine,pending);pending=undefined;model.setHighlightedIds([]);$<HTMLDialogElement>('#review').close();$('#edit-status').textContent='Change applied. You can undo it.';}catch(error){showError(error);}};
+for(const id of ['close-review','discard'])$(`#${id}`).onclick=()=>{if(pending?.patchLogId)recordAiPatchDecision(pending.patchLogId,'rejected');pending=undefined;model.setHighlightedIds([]);$<HTMLDialogElement>('#review').close();};
+$('#review').addEventListener('close',()=>{if(pending?.patchLogId)recordAiPatchDecision(pending.patchLogId,'rejected');pending=undefined;model.setHighlightedIds([]);});
+$('#apply').onclick=()=>{try{const logId=pending?.patchLogId;if(pending)applyDesignPreview(engine,pending);pending=undefined;recordAiPatchDecision(logId,'accepted');trackUserEditsAfterAiPatch(engine,logId);model.setHighlightedIds([]);$<HTMLDialogElement>('#review').close();$('#edit-status').textContent='Change applied. You can undo it.';}catch(error){showError(error);}};
 document.querySelectorAll<HTMLButtonElement>('[data-finish]').forEach(button=>button.onclick=()=>{const id=button.dataset.finish as typeof finishOptions[number]['id'];engine.importProject(JSON.stringify(finishVariant(engine.getSnapshot(),id)));document.querySelectorAll('[data-finish]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));});
 $('#sunlight').oninput=()=>{const sun={mode:'manual' as const,azimuth:225,elevation:Number($<HTMLInputElement>('#sunlight').value),intensity:3.1,warmth:.25};model.previewSun(sun);plan.previewSun(sun);};
 $('#sunlight').onchange=()=>engine.applyOperations({operations:[{type:'update_sun',sun:{mode:'manual',azimuth:225,elevation:Number($<HTMLInputElement>('#sunlight').value),intensity:3.1,warmth:.25}}]});
@@ -150,7 +151,7 @@ void renderCards();
 
 $('#target-picker').onchange=()=>{const [type,id]=$<HTMLSelectElement>('#target-picker').value.split(':');select({type:type as SelectedEntity['type'],id});};
 document.querySelectorAll<HTMLButtonElement>('[data-plan-style]').forEach(button=>button.onclick=()=>{const furnished=button.dataset.planStyle==='furnished';$('#architecture-plan').hidden=furnished;$('#furnished-plan').hidden=!furnished;document.querySelectorAll('[data-plan-style]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));if(furnished)requestAnimationFrame(()=>plan.setViewPreset('top'));});
-const settings=document.createElement('dialog');settings.id='ai-settings';settings.innerHTML=`<header><h2>AI on this site</h2><button type="button" id="close-ai">Close</button></header><p>Local design commands always run in your browser.</p><p>When hosted AI is enabled on the server, a command the local rules cannot handle is sent to an AI service — only your text and the selected room. You never enter or send an API key from the browser.</p><p>Server operators configure hosted AI with NVIDIA_API_KEY and AI_FALLBACK_ENABLED. The free NVIDIA tier is intended for development only.</p>`;document.body.append(settings);$('#ai-setup').onclick=()=>settings.showModal();$('#close-ai').onclick=()=>settings.close();
+const settings=document.createElement('dialog');settings.id='ai-settings';settings.innerHTML=`<header><h2>AI on this site</h2><button type="button" id="close-ai">Close</button></header><p>Local design commands always run in your browser.</p><p>When hosted AI is enabled on the server, a command the local rules cannot handle is sent to an AI service — only your text and the selected room. You never enter or send an API key from the browser.</p><p>Server operators configure hosted AI with NVIDIA_API_KEY and AI_FALLBACK_ENABLED. The free NVIDIA tier is intended for development only.</p>${aiPatchLoggingFlagEnabled()?`<label class="ai-logging-consent"><input type="checkbox" id="ai-log-consent"> Save local AI patch logs on this device only (never sent externally)</label>`:''}`;document.body.append(settings);$('#ai-setup').onclick=()=>{const box=settings.querySelector<HTMLInputElement>('#ai-log-consent');if(box)box.checked=hasAiLoggingConsent();settings.showModal();};$('#close-ai').onclick=()=>settings.close();settings.querySelector<HTMLInputElement>('#ai-log-consent')?.addEventListener('change',e=>setAiLoggingConsent((e.target as HTMLInputElement).checked));
 
 // Carry the landing-page exploration into the editable project.
 const entry=new URLSearchParams(location.search),entryView=entry.get('view');
