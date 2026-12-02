@@ -70,6 +70,8 @@ input,textarea { caret-color:var(--mint); }
 .finish-description p { grid-column:1/-1; color:var(--text-secondary); font-size:12px; line-height:1.6; }
 #compare-status,#delivery-status,#history-status { color:var(--mint); margin-top:16px; line-height:1.5; overflow-wrap:anywhere; }
 #change-error { color:#ffb5ad; }
+.change-list { margin:16px 0 0; padding-left:20px; display:grid; gap:6px; font-size:13px; color:var(--text-primary); }
+.studio-notice { margin-top:12px; padding:10px 12px; border-radius:8px; border:1px solid #6b5b36; background:rgba(244,197,106,.1); color:#f4c56a; font-size:12px; line-height:1.45; }
 .change-comparison { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
 .change-comparison img { width:100%; aspect-ratio:8/5; object-fit:cover; border-radius:8px; }
 .change-comparison figcaption { margin-top:10px; font-size:14px; }

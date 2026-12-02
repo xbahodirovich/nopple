@@ -38,7 +38,7 @@ $('#residence').innerHTML=`
 </div></section>
 <div class="lower-grid"><section class="comparison" aria-labelledby="compare-title"><header><h2 id="compare-title">Find your finish.</h2><label class="sun-control">${icon('M12 3V1 M12 23v-2 M3 12H1 M23 12h-2 M5 5 3 3 M21 21l-2-2 M5 19l-2 2 M21 3l-2 2 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0')} <span>Sunlight</span><input id="sunlight" type="range" min="10" max="75" value="48" aria-label="Sun elevation"></label></header><div class="options">${finishOptions.map((f,i)=>`<button class="finish" data-finish="${f.id}" aria-pressed="${i===0}"><span class="render-placeholder"><img id="finish-${f.id}" alt="${f.name} living room"><span>Rendering room…</span></span><span class="finish-label"><i style="background:${f.color}"></i>${f.name}<span class="radio"></span></span></button>`).join('')}</div></section>
 <section class="delivery" aria-labelledby="delivery-title"><header><h2 id="delivery-title">Ready for the next chapter.</h2><small>Concept design</small></header><div class="delivery-body"><div class="exterior-image"><img id="exterior" alt="The residence exterior"><span>Rendering exterior…</span></div><div class="delivery-links"><button data-action="plan">${icon('M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h6')}Floor plans ${arrow}</button><button data-action="room">${icon('M3 3h18v18H3z M3 16l6-6 5 5 3-3 4 4')}Room view ${arrow}</button><button data-action="project">${icon('M3 5h7l2 3h9v13H3z')}Project file ${arrow}</button><button class="primary" data-action="share">${icon('M12 16V3m-4 4 4-4 4 4 M5 11v10h14V11')}Share home</button></div></div></section></div><p class="page-footnote">An editable concept home. Views are rendered from this project. <span id="render-status" role="status"></span></p>
-<dialog id="review"><header><h2>Review your change</h2><button id="close-review" aria-label="Close preview">×</button></header><img id="review-image" alt="Proposed design change"><p id="review-description"></p><footer><button id="discard">Keep current</button><button class="primary" id="apply">Apply change</button></footer></dialog>
+<dialog id="review"><header><h2>Review your change</h2><button id="close-review" aria-label="Close preview">×</button></header><img id="review-image" alt="Proposed design change"><p id="review-description"></p><ul id="review-changes" class="review-changes" hidden></ul><p id="review-notice" class="review-notice" hidden></p><footer><button id="discard">Keep current</button><button class="primary" id="apply">Apply change</button></footer></dialog>
 <dialog id="share-dialog"><header><h2>Share your home</h2><button id="close-share" aria-label="Close sharing">×</button></header><p>Anyone with this link can view this snapshot. The link cannot be revoked.</p><label for="share-address">Share address</label><input id="share-address" readonly><button id="copy-link" class="primary">Copy link</button><p id="share-status" role="status"></p></dialog>`;
 
 let selection:SelectedEntity={type:'room',id:initial.building.rooms.find(r=>r.type==='living_room')?.id??initial.building.rooms[0].id},pending:DesignPreview|undefined,propertyTab='room';
@@ -49,7 +49,23 @@ const plan=new Canvas3D($('#furnished-plan'),{engine,onSelect:select,onError:sho
 const architecturePlan=createArchitecturalPlan($('#architecture-plan'),engine,select);
 const selectionEditor=createSelectionEditor($('.model-workspace'),engine,showPreview);
 const measurements=createMeasurementPanel($('.design-stage'),engine,select,enabled=>{model.setDimensionsVisible(enabled);plan.setDimensionsVisible(enabled);architecturePlan.setInteriorDimensions(enabled);},enabled=>architecturePlan.setDimensions(enabled),()=>architecturePlan.download());
-function showPreview(preview:DesignPreview){pending=preview;$<HTMLImageElement>('#review-image').src=model.captureAlternative(preview.project,preview.focusRoomId,960,600);$('#review-description').textContent=preview.title;$<HTMLDialogElement>('#review').showModal();}
+function showPreview(preview:DesignPreview){
+  pending=preview;
+  model.setHighlightedIds(preview.affectedIds??[]);
+  $<HTMLImageElement>('#review-image').src=model.captureAlternative(preview.project,preview.focusRoomId,960,600);
+  $('#review-description').textContent=preview.title;
+  const list=$<HTMLUListElement>('#review-changes');
+  list.replaceChildren();
+  if(preview.changeDescriptions?.length){
+    for(const item of preview.changeDescriptions){const li=document.createElement('li');li.textContent=item;list.append(li);}
+    list.hidden=false;
+  }else list.hidden=true;
+  const notice=$('#review-notice');
+  if(preview.notice){notice.textContent=preview.notice;notice.hidden=false;}else{notice.textContent='';notice.hidden=true;}
+  $('#discard').textContent=preview.patchOps?'Reject':'Keep current';
+  $('#apply').textContent=preview.patchOps?'Apply':'Apply change';
+  $<HTMLDialogElement>('#review').showModal();
+}
 if(matchMedia('(max-width:600px)').matches){$('.model-workspace').dataset.view='model';document.querySelectorAll('button[data-view]').forEach(b=>b.setAttribute('aria-pressed',String((b as HTMLElement).dataset.view==='model')));}
 model.setViewPreset('cutaway');plan.setFloor(initial.building.floors[0].id);plan.setViewPreset('top');
 function showError(error:unknown){$('#edit-status').textContent=error instanceof Error?error.message:String(error);}
@@ -119,8 +135,9 @@ $('#edit-form').onsubmit=event=>{
  })();
 };
 if(aiFallbackClientEnabled())$('.local-note').textContent='Local edits · AI fallback available';
-for(const id of ['close-review','discard'])$(`#${id}`).onclick=()=>{pending=undefined;$<HTMLDialogElement>('#review').close();};
-$('#apply').onclick=()=>{try{if(pending)applyDesignPreview(engine,pending);pending=undefined;$<HTMLDialogElement>('#review').close();$('#edit-status').textContent='Change applied. You can undo it.';}catch(error){showError(error);}};
+for(const id of ['close-review','discard'])$(`#${id}`).onclick=()=>{pending=undefined;model.setHighlightedIds([]);$<HTMLDialogElement>('#review').close();};
+$('#review').addEventListener('close',()=>{model.setHighlightedIds([]);});
+$('#apply').onclick=()=>{try{if(pending)applyDesignPreview(engine,pending);pending=undefined;model.setHighlightedIds([]);$<HTMLDialogElement>('#review').close();$('#edit-status').textContent='Change applied. You can undo it.';}catch(error){showError(error);}};
 document.querySelectorAll<HTMLButtonElement>('[data-finish]').forEach(button=>button.onclick=()=>{const id=button.dataset.finish as typeof finishOptions[number]['id'];engine.importProject(JSON.stringify(finishVariant(engine.getSnapshot(),id)));document.querySelectorAll('[data-finish]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));});
 $('#sunlight').oninput=()=>{const sun={mode:'manual' as const,azimuth:225,elevation:Number($<HTMLInputElement>('#sunlight').value),intensity:3.1,warmth:.25};model.previewSun(sun);plan.previewSun(sun);};
 $('#sunlight').onchange=()=>engine.applyOperations({operations:[{type:'update_sun',sun:{mode:'manual',azimuth:225,elevation:Number($<HTMLInputElement>('#sunlight').value),intensity:3.1,warmth:.25}}]});

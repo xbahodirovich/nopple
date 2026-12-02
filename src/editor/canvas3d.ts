@@ -65,6 +65,7 @@ export class Canvas3D {
 
   // Selection
   private selected: SelectedEntity | null = null;
+  private highlightedIds: string[] = [];
   private roofVisible = true;
   private activeFloor: string | null = null;
   private dimensions: ArchitectureOverlay;
@@ -217,6 +218,11 @@ export class Canvas3D {
 
   public setSelection(entity: SelectedEntity | null) {
     this.selected = entity;
+    this.updateSelectionVisuals();
+  }
+
+  public setHighlightedIds(ids: string[]) {
+    this.highlightedIds = [...new Set(ids)];
     this.updateSelectionVisuals();
   }
 
@@ -711,6 +717,44 @@ export class Canvas3D {
         this.selectionHelper.add(ring);
       }
     }
+
+    for (const id of this.highlightedIds) {
+      const obj = this.project.interior.objects.find(o => o.id === id);
+      if (obj) {
+        const footprint = getFurnitureFootprint(obj);
+        const radius = Math.hypot(footprint.width, footprint.depth);
+        const ringGeo = new THREE.RingGeometry(radius * 0.56, radius * 0.62, 32);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xf4c56a, side: THREE.DoubleSide });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(obj.position.x, obj.position.y + 0.025, obj.position.z);
+        this.selectionHelper.add(ring);
+        continue;
+      }
+      const wall = this.project.building.walls.find(w => w.id === id);
+      if (wall) {
+        const floorElev = this.project.building.floors.find(f => f.id === wall.floorId)?.elevation ?? 0;
+        const len = distance(wall.start, wall.end);
+        const barGeo = new THREE.BoxGeometry(len, 0.04, Math.max(wall.thickness + 0.08, 0.2));
+        const barMat = new THREE.MeshBasicMaterial({ color: 0xf4c56a, transparent: true, opacity: 0.75 });
+        const bar = new THREE.Mesh(barGeo, barMat);
+        bar.position.set((wall.start.x + wall.end.x) / 2, floorElev + 0.03, (wall.start.z + wall.end.z) / 2);
+        bar.rotation.y = -Math.atan2(wall.end.z - wall.start.z, wall.end.x - wall.start.x);
+        this.selectionHelper.add(bar);
+        continue;
+      }
+      const room = this.project.building.rooms.find(r => r.id === id);
+      if (room) {
+        const floorElev = this.project.building.floors.find(f => f.id === room.floorId)?.elevation ?? 0;
+        const pts = roomPolygon(this.project, room).map(p => new THREE.Vector3(p.x, floorElev + 0.035, p.z));
+        if (pts.length >= 3) {
+          const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+          const lineMat = new THREE.LineBasicMaterial({ color: 0xf4c56a });
+          this.selectionHelper.add(new THREE.LineLoop(lineGeo, lineMat));
+        }
+      }
+    }
+    this.invalidate();
   }
 
   private invalidate = () => {
