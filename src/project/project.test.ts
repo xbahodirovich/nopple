@@ -242,3 +242,29 @@ test('scale and rename are atomic, undoable and no-op changes create no revision
   assert.throws(() => e.scaleInteriorObject('object_sofa', { x: -2, y: 1, z: 1 }), MoppleValidationError);
   assert.equal(e.canUndo, false);
 });
+
+test('migration assigns stable unique IDs when missing and never regenerates existing IDs', () => {
+  const legacy = JSON.parse(example) as Record<string, unknown>;
+  const building = legacy.building as { doors: Record<string, unknown>[]; windows: Record<string, unknown>[]; rooms: Record<string, unknown>[]; walls: Record<string, unknown>[] };
+  const interior = legacy.interior as { objects: Record<string, unknown>[] };
+  delete building.doors[0].id;
+  delete building.windows[0].id;
+  delete interior.objects[0].id;
+  const keptRoomId = String(building.rooms[0].id);
+  const keptWallId = String(building.walls[0].id);
+  const keptObjectId = String(interior.objects[1].id);
+
+  const loaded = parseProject(JSON.stringify(legacy));
+  assert.match(loaded.building.doors[0].id, /^[A-Za-z][A-Za-z0-9_-]{0,127}$/);
+  assert.match(loaded.building.windows[0].id, /^[A-Za-z][A-Za-z0-9_-]{0,127}$/);
+  assert.match(loaded.interior.objects[0].id, /^[A-Za-z][A-Za-z0-9_-]{0,127}$/);
+  assert.equal(loaded.building.rooms[0].id, keptRoomId);
+  assert.equal(loaded.building.walls[0].id, keptWallId);
+  assert.equal(loaded.interior.objects[1].id, keptObjectId);
+
+  // Re-loading preserves the assigned IDs without regenerating them.
+  const reloaded = validateProject(loaded);
+  assert.equal(reloaded.building.doors[0].id, loaded.building.doors[0].id);
+  assert.equal(reloaded.building.windows[0].id, loaded.building.windows[0].id);
+  assert.equal(reloaded.interior.objects[0].id, loaded.interior.objects[0].id);
+});
